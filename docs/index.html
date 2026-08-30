@@ -48,14 +48,14 @@ body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradi
 #dtCanvasWrap,#carreraSchematicWrap{position:relative;z-index:10000;isolation:isolate;}
 
 /* ── HEADER ── */
-header{display:flex;align-items:center;justify-content:space-between;padding:6px 18px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:48px;flex-shrink:0;flex-wrap:wrap;row-gap:6px;position:relative;}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--bg2);border-bottom:1px solid var(--border);height:48px;flex-shrink:0;position:relative;}
 header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);}
 .logo{font-family:'Orbitron',monospace;font-size:18px;font-weight:900;letter-spacing:4px;color:#fff;text-shadow:0 0 18px var(--accent);}
 .logo span{color:var(--accent);}
 .hdr-center{display:flex;gap:6px;}
 .app-mode-btn{padding:5px 16px;font-family:'Orbitron',monospace;font-size:9px;font-weight:700;letter-spacing:2px;cursor:pointer;border:1px solid var(--border);background:var(--bg3);color:var(--text-dim);transition:all .2s;}
 .app-mode-btn.active{background:var(--accent);color:#000;border-color:var(--accent);}
-.hdr-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end;}
+.hdr-right{display:flex;align-items:center;gap:12px;}
 .mode-switch{display:flex;background:var(--bg3);border:1px solid var(--border);overflow:hidden;}
 .mode-btn{padding:5px 14px;font-family:'Orbitron',monospace;font-size:9px;font-weight:700;letter-spacing:2px;cursor:pointer;border:none;background:transparent;color:var(--text-dim);transition:all .2s;}
 .mode-btn.active{background:rgba(0,229,255,.15);color:var(--accent);}
@@ -75,6 +75,10 @@ header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;ba
 .hdr-btn{padding:5px 12px;font-family:'Orbitron',monospace;font-size:9px;font-weight:700;letter-spacing:2px;cursor:pointer;border:1px solid var(--border);background:var(--bg3);color:var(--text-dim);transition:all .2s;}
 .hdr-btn:hover{color:var(--accent);border-color:var(--accent);}
 .hdr-btn.active{background:var(--accent);color:#000;border-color:var(--accent);}
+/* Nur-Icon-Variante (z.B. Einstellungen-Zahnrad) — quadratisch statt mit
+   ausgeschriebenem Label, spart Platz in der Kopfzeile bei gleicher
+   Touch-Zielgröße wie die Text-Buttons (Höhe bleibt identisch). */
+.hdr-btn-icon{padding:5px 10px;font-size:14px;line-height:1;}
 
 /* ── MAIN LAYOUT ── */
 .main{flex:1;display:grid;overflow:hidden;}
@@ -555,7 +559,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
     <div class="status-bar"><span class="sdot" id="sdot"></span><span id="stext">BEREIT</span></div>
     <button class="hdr-btn" onclick="openModal('recordsModal')">📋 AUFZEICHNUNGEN</button>
     <button class="hdr-btn" onclick="openModal('dataModal')">☰ MENÜ</button>
-    <button class="hdr-btn" onclick="openModal('settingsModal')">⚙ EINSTELLUNGEN</button>
+    <button class="hdr-btn hdr-btn-icon" onclick="openModal('settingsModal')" title="Einstellungen">⚙</button>
   </div>
 </header>
 
