@@ -20,7 +20,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Apex Timer Pro V1.3.0 (build 20260819-2000)</title>
+<title>Apex Timer Pro V1.3.1 (build 20260830-1200)</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap');
 :root{
@@ -48,14 +48,14 @@ body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradi
 #dtCanvasWrap,#carreraSchematicWrap{position:relative;z-index:10000;isolation:isolate;}
 
 /* ── HEADER ── */
-header{display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--bg2);border-bottom:1px solid var(--border);height:48px;flex-shrink:0;position:relative;}
+header{display:flex;align-items:center;justify-content:space-between;padding:6px 18px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:48px;flex-shrink:0;flex-wrap:wrap;row-gap:6px;position:relative;}
 header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent);}
 .logo{font-family:'Orbitron',monospace;font-size:18px;font-weight:900;letter-spacing:4px;color:#fff;text-shadow:0 0 18px var(--accent);}
 .logo span{color:var(--accent);}
 .hdr-center{display:flex;gap:6px;}
 .app-mode-btn{padding:5px 16px;font-family:'Orbitron',monospace;font-size:9px;font-weight:700;letter-spacing:2px;cursor:pointer;border:1px solid var(--border);background:var(--bg3);color:var(--text-dim);transition:all .2s;}
 .app-mode-btn.active{background:var(--accent);color:#000;border-color:var(--accent);}
-.hdr-right{display:flex;align-items:center;gap:12px;}
+.hdr-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end;}
 .mode-switch{display:flex;background:var(--bg3);border:1px solid var(--border);overflow:hidden;}
 .mode-btn{padding:5px 14px;font-family:'Orbitron',monospace;font-size:9px;font-weight:700;letter-spacing:2px;cursor:pointer;border:none;background:transparent;color:var(--text-dim);transition:all .2s;}
 .mode-btn.active{background:rgba(0,229,255,.15);color:var(--accent);}
@@ -539,7 +539,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
 
 <!-- ═══════════════ HEADER ═══════════════ -->
 <header>
-  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.0</span></div>
+  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.1</span></div>
   <div class="hdr-center" style="display:flex;gap:8px;align-items:center;">
 
     <button class="app-mode-btn active" id="amStd" onclick="setAppMode('std')">STANDARD</button>
@@ -1102,6 +1102,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
         <div class="toggle-row"><span class="toggle-label">Ton bei Sessionende</span><div class="toggle on" id="tgl-sndSession" onclick="tgl('sndSession')"></div></div>
         <div class="toggle-row"><span class="toggle-label">Ton beim Startverzögerungs-Countdown</span><div class="toggle" id="tgl-sndCountdown" onclick="tgl('sndCountdown')"></div></div>
         <div class="toggle-row"><span class="toggle-label">Ton Startampel (Lampen + GO)</span><div class="toggle" id="tgl-sndGo" onclick="tgl('sndGo')"></div></div>
+        <div class="toggle-row"><span class="toggle-label">Ton bei Öffnen des Boxenstoppfensters</span><div class="toggle on" id="tgl-sndPitWindowOpen" onclick="tgl('sndPitWindowOpen')"></div></div>
         <div class="mgrid" style="margin-top:10px;">
           <div class="mitem full"><label class="mlabel">LAUTSTÄRKE</label><input type="range" class="minput" id="volRange" min="0" max="100" value="70"></div>
           <div class="mitem full"><label class="mlabel">SIGNALTON-TYP</label>
@@ -2120,7 +2121,7 @@ let racePhase = 'idle';    // 'idle' | 'lights_on' | 'go' — global for both pl
 const cfg = {
   showZone:true, showThreshBar:false, sndStart:true, sndLap:true, sndBest:true, sndFinish:true, sndSession:true,
   showHud:true, hlBest:true, hlWorst:true, showDelta:true, flashFx:true,
-  skipFirst:false, falseStart:true, sndCountdown:false, sndTimedWarning:true, sndGo:false,
+  skipFirst:false, falseStart:true, sndCountdown:false, sndTimedWarning:true, sndGo:false, sndPitWindowOpen:true,
   instantReplay:true,
   ttsEnabled:true, ttsLap:false, ttsBest:false, ttsCountdown:false, ttsTimeWarnings:false, ttsSummary:true,
   ttsPenalty:true, ttsLastLap:false, ttsStartTime:false, ttsAvgSpeed:false, ttsPitStop:true,
@@ -2308,6 +2309,11 @@ let db = { tracks:[], trackOrder:[], drivers:[], cars:[], assignments:{p1Driver:
 // AUDIO
 // ═══════════════════════════════════════════════════════
 function ac() { if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+// Zeitpunkt (Date.now()-Basis), zu dem der zuletzt gestartete Überfahrt-
+// ('lap') oder Bestzeit-Ton ('best') fertig abgespielt ist — der
+// Boxenstoppfenster-Ton reiht sich dahinter ein statt gleichzeitig zu
+// ertönen (siehe _playPitWindowOpenTone).
+let _lapBestToneEndAt = 0;
 // Browser suspendieren einen AudioContext automatisch, bis er durch eine
 // echte Nutzerinteraktion "entsperrt" (resume()) wird — und können ihn auch
 // SPÄTER erneut suspendieren (z.B. nach Tab-Wechsel, Bildschirmsperre,
@@ -2350,14 +2356,26 @@ function tone(type) {
       o.start(ctx.currentTime+t0); o.stop(ctx.currentTime+t0+dur+.05);
     };
     if(type==='start')    { bt==='beep2'?[mk(880,0,.1),mk(1200,.15,.1)]:bt==='horn'?mk(440,0,.45):mk(1000,0,.18); }
-    if(type==='lap')      { bt==='beep2'?[mk(600,0,.08),mk(600,.11,.08)]:bt==='horn'?mk(330,0,.28):mk(700,0,.12); }
-    if(type==='best')     { mk(880,0,.1); mk(1100,.13,.1); mk(1320,.26,.22); }
+    if(type==='lap')      {
+      bt==='beep2'?[mk(600,0,.08),mk(600,.11,.08)]:bt==='horn'?mk(330,0,.28):mk(700,0,.12);
+      _lapBestToneEndAt = Date.now() + (bt==='beep2'?190:bt==='horn'?280:120) + 50;
+    }
+    if(type==='best')     {
+      mk(880,0,.1); mk(1100,.13,.1); mk(1320,.26,.22);
+      _lapBestToneEndAt = Date.now() + 480 + 50;
+    }
     if(type==='finish')   { bt==='horn'?[mk(440,0,.5),mk(440,.6,.5),mk(550,1.2,.8)]:[mk(800,0,.2),mk(1000,.25,.2),mk(1200,.5,.45)]; }
     if(type==='countdown'){ mk(bt==='horn'?660:900,0,.12); }
     if(type==='go')       { mk(bt==='horn'?880:1200,0,.4); mk(bt==='horn'?1100:1500,.45,.4); }
     if(type==='session')  { mk(600,0,.3); mk(400,.4,.4); mk(300,.9,.6); }
     if(type==='penalty')  { mk(400,0,.15); mk(300,.2,.15); mk(200,.38,.3); }
     if(type==='timedWarn'){ mk(1800,0,.07); mk(1800,.11,.07); } // high double-beep
+    // Boxenstoppfenster öffnet: tiefes alternierendes Tuckern (bewusst NICHT
+    // aufsteigend wie 'best', damit es akustisch klar unterscheidbar bleibt).
+    if(type==='pitWindowOpen'){
+      var _lo=bt==='horn'?380:520, _hi=bt==='horn'?520:720;
+      mk(_lo,0,.11); mk(_hi,.14,.11); mk(_lo,.3,.11); mk(_hi,.44,.15);
+    }
   }catch(e){}
 }
 
@@ -3221,6 +3239,10 @@ function resetPlayer(p) {
   _elSet('sessRem',p,'textContent',fmtSess(s.sessDurMs));
   _elStyle('sessCdown',p,'display','none');
   _elStyle('raceLc',p,'display','none');
+  // timedCdown (Restrennzeit-Anzeige Zeitrennen) ist ein einzelnes, geteiltes
+  // Element (kein Suffix pro Spieler) und wird nur für P1 gesteuert (siehe
+  // startRaceGo/startTraining) — bleibt sonst nach Reset fälschlich stehen.
+  if(p===1) { var _tcd=document.getElementById('timedCdown'); if(_tcd) _tcd.style.display='none'; }
   var cd=_el('sessCdown',p); if(cd) cd.className='session-cdown';
   renderHud(p);
   renderLapList(p);
@@ -5631,7 +5653,7 @@ function _pitStopReset(p) {
   var st = pitStop[key];
   st.active = false; st.startTs = null; st.ms = 0;
   cancelAnimationFrame(st.rafId);
-  var s = ps[p]; if(s) { s.pitStopMs = null; s.pitStopCount = 0; s.pitStops = []; s.pitStopWindowMissed = []; }
+  var s = ps[p]; if(s) { s.pitStopMs = null; s.pitStopCount = 0; s.pitStops = []; s.pitStopWindowMissed = []; s._pitWindowWasOpen = false; }
   var btn = document.getElementById('pitBtn'+p); if(btn) btn.classList.remove('active');
   _renderPitStopTimer(p);
   _updateStartTimeDisplay(p);
@@ -5876,6 +5898,7 @@ function _updatePitStopWindowLabels(p) {
     wrap.style.display = 'none';
     _pitWindowLabelEls[p] = null;
     if(btn) btn.classList.remove('window-open');
+    if(ps[p]) ps[p]._pitWindowWasOpen = false;
     return;
   }
   var s = ps[p];
@@ -5910,6 +5933,29 @@ function _updatePitStopWindowLabels(p) {
     if(el.textContent !== txt) el.textContent = txt;
   });
   if(btn) btn.classList.toggle('window-open', anyOpen);
+  // Ton nur beim Wechsel geschlossen→offen abspielen (nicht jeden Frame,
+  // solange das Fenster offen bleibt) — s._pitWindowWasOpen wird in
+  // _pitStopReset() für die nächste Session/Runde wieder zurückgesetzt.
+  // NUR während einer tatsächlich laufenden Session (s.running) auswerten:
+  // diese Funktion wird auch im Leerlauf aufgerufen (z.B. beim Reset nach
+  // Reiterwechsel), und ein Fenster, das direkt ab Fortschritt 0 gilt
+  // (Standardeinstellung 0-0 Minuten), wäre dort sofort "offen" — ohne
+  // diese Sperre würde allein das Anklicken eines Session-Reiters den Ton
+  // auslösen, obwohl gar keine Session läuft.
+  if(s.running) {
+    if(anyOpen && !s._pitWindowWasOpen && cfg.sndPitWindowOpen) _playPitWindowOpenTone();
+    s._pitWindowWasOpen = anyOpen;
+  }
+}
+
+// Spielt den Boxenstoppfenster-Ton ab — reiht sich hinter einem gerade noch
+// laufenden Überfahrt- ('lap') oder Bestzeit-Ton ('best') ein, statt ihn zu
+// überlagern (im Rundenrennen öffnet sich ein Fenster ja genau in dem
+// Moment, in dem auch die neue Runde gewertet wird — siehe _lapBestToneEndAt).
+function _playPitWindowOpenTone() {
+  var wait = _lapBestToneEndAt - Date.now();
+  if(wait > 0) setTimeout(function(){ tone('pitWindowOpen'); }, wait);
+  else tone('pitWindowOpen');
 }
 
 // Skaliert die Schrift der Boxenstoppfenster-Labels mit der Buttongröße:
@@ -6275,7 +6321,7 @@ var pitBtnLocked = {1:false, 2:false};
       // in Pixeln, relativ zur Kamerabild-Breite in Prozent umgerechnet —
       // width UND height werden immer gemeinsam gesetzt (bleibt ein Kreis).
       var dPx = (xy.x-dragging.x) + (xy.y-dragging.y);
-      var newSizePx = Math.max(36, Math.min(280, dragging.w0 + dPx));
+      var newSizePx = Math.max(36, Math.min(320, dragging.w0 + dPx));
       el.style.width = newSizePx+'px';
       el.style.height = newSizePx+'px';
       _apexUpdatePitWindowLabelScale(dragging.p);
@@ -9014,13 +9060,13 @@ function exportData(p) {
   var suggestedName=parts.join(' - ')+'.txt';
   // Filename dialog
   var NL='\n', SEP='='.repeat(54);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.0 - RUNDENZEITEN'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.1 - RUNDENZEITEN'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   STANDARD / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
   if(meta.name) txt+='  Session: '+meta.name+NL;
   if(meta.weather) txt+='  Wetter:  '+meta.weather+NL;
-  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.0'+NL+SEP+NL;
+  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.1'+NL+SEP+NL;
   _exportPendingData={type:'single',txt:txt,suggestedName:suggestedName};
   _openExportModal(suggestedName);
 }
@@ -9045,7 +9091,7 @@ function exportVS() {
     else winner='GLEICHSTAND';
   }
   var NL='\n', SEP='='.repeat(colW*2+5);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.0 - VS ERGEBNISSE'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.1 - VS ERGEBNISSE'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   VS / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
@@ -9058,7 +9104,7 @@ function exportVS() {
     var c2=l2&&i2<l2.length?l2[i2]:'';
     txt+=c1+' | '+c2+NL;
   }
-  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.0'+NL+SEP+NL;
+  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.1'+NL+SEP+NL;
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
   var _s1=ps[1],_s2=ps[2]; var _t1=_s1.totalMs+_s1.penalty,_t2=_s2.totalMs+_s2.penalty; var _l1=_s1.laps.length,_l2=_s2.laps.length;
@@ -14466,6 +14512,24 @@ function _finishSaveRecords(records, savedTrack) {
   }
 }
 
+// Löscht ein einzelnes Replay-Video einer Runde nachträglich aus einer
+// bestehenden Aufzeichnung (z.B. wenn versehentlich neben der letzten Runde
+// auch die vorletzte mit aufgezeichnet wurde und nur eine davon gebraucht wird).
+function deleteReplayClip(recordId, lapNum) {
+  apexConfirm('Dieses Replay wirklich löschen?', function() {
+    var records = loadRecords();
+    var rec = records.find(function(r){ return r.id === recordId; });
+    if(!rec || !rec.replayClips) return;
+    var clipId = rec.replayClips[lapNum];
+    if(!clipId) return;
+    delete rec.replayClips[lapNum];
+    rec.updatedAt = Date.now();
+    saveRecords(records);
+    _replayDeleteClip(clipId);
+    renderRecordsModal();
+  });
+}
+
 // Delete a session record by id
 function deleteRecord(id) {
   apexConfirm('Möchtest du diese Session wirklich löschen?', function() {
@@ -14971,6 +15035,7 @@ function renderRecordSessions() {
         var clipId = hasReplay ? r.replayClips[l.num] : null;
         var replayCell = hasReplay ? ('<td style="text-align:center;padding:2px;">'+(clipId
           ? '<button class="tbl-btn" title="Replay abspielen" onclick="openReplayModal(\''+clipId+'\')" style="padding:2px 6px;">📹</button>'
+            +'<button class="tbl-btn" title="Replay löschen" onclick="deleteReplayClip(\''+r.id+'\','+l.num+')" style="padding:2px 6px;margin-left:2px;">🗑</button>'
           : '')+'</td>') : '';
         return '<tr class="'+rowCls+'"><td>'+l.num+badge+'</td><td>'+fmtRec(l.time,r.prec)+'</td>'+spdCell+penCell+diagCell+replayCell+'</tr>';
       }).join('');
