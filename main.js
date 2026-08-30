@@ -36,7 +36,7 @@ autoUpdater.on('update-downloaded', (info) => logUpdate('Update heruntergeladen 
 // auch legitime. Mindestabstand zwischen zwei Checks, persistiert über
 // App-Neustarts hinweg in einer eigenen State-Datei (userData).
 var updateStatePath = path.join(app.getPath('userData'), 'update-check-state.json');
-var UPDATE_CHECK_MIN_INTERVAL_MS = 60 * 60 * 1000;
+var UPDATE_CHECK_MIN_INTERVAL_MS = 5 * 60 * 1000;
 
 function shouldCheckForUpdates() {
   try {
