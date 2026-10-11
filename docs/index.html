@@ -20,7 +20,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Apex Timer Pro V1.3.1 (build 20260830-1200)</title>
+<title>Apex Timer Pro V1.3.2 (build 20261011-1200)</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap');
 :root{
@@ -543,7 +543,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
 
 <!-- ═══════════════ HEADER ═══════════════ -->
 <header>
-  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.1</span></div>
+  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.2</span></div>
   <div class="hdr-center" style="display:flex;gap:8px;align-items:center;">
 
     <button class="app-mode-btn active" id="amStd" onclick="setAppMode('std')">STANDARD</button>
@@ -1411,10 +1411,14 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
       </div>
       <div class="msec">
         <div class="msec-title">BOXENSTOPP-EINSTELLUNGEN</div>
+        <div class="toggle-row">
+          <span class="toggle-label">Boxenstopps Ein / Aus (Taste P, nicht während eines laufenden Rennens)</span>
+          <div class="toggle on" id="tgl-pitStopEnabled" onclick="togglePitStopEnabled()"></div>
+        </div>
         <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
           Boxenstopp-Pflicht, Strafen und Mindeststandzeit sind jetzt in einem eigenen Popup zusammengefasst.
         </div>
-        <button class="btn-save" style="font-size:9px;padding:8px 14px;background:rgba(255,214,0,.07);color:var(--yellow);border:1px solid rgba(255,214,0,.3);" onclick="openPitStopSettingsModal()">🔧 BOXENSTOPP-EINSTELLUNGEN ÖFFNEN (Taste P)</button>
+        <button class="btn-save" style="font-size:9px;padding:8px 14px;background:rgba(255,214,0,.07);color:var(--yellow);border:1px solid rgba(255,214,0,.3);" onclick="openPitStopSettingsModal()">🔧 BOXENSTOPP-EINSTELLUNGEN ÖFFNEN (Shift + P)</button>
       </div>
       <div class="msec">
         <div class="msec-title">SESSION-STARTVERZÖGERUNG</div>
@@ -2130,6 +2134,10 @@ const cfg = {
   ttsEnabled:true, ttsLap:false, ttsBest:false, ttsCountdown:false, ttsTimeWarnings:false, ttsSummary:true,
   ttsPenalty:true, ttsLastLap:false, ttsStartTime:false, ttsAvgSpeed:false, ttsPitStop:true,
   ttsVoiceURI:'', ttsRate:1, ttsWarnMs:30000, ttsSummaryDelayMs:5000,
+  // Boxenstopp-Funktion global ein/aus (Rennoptionen bzw. Taste P). Aus:
+  // Buttons in Rennen/Zeitrennen ausgeblendet, keine Pflicht/Strafen/Fenster.
+  // Nur außerhalb einer laufenden Session umschaltbar (togglePitStopEnabled).
+  pitStopEnabled:true,
   pitStopRequired:false, pitStopRequiredCount:1,
   // Strafe bei nicht absolviertem Pflicht-Boxenstopp: 'time' oder 'laps'.
   // Bei 'time' wird pitStopPenaltyTimeSec auf die Gesamtzeit aufgerechnet
@@ -2173,6 +2181,7 @@ const cfg = {
 // persistiert und über den JSON-Export/-Import mitgenommen werden (db ist
 // bereits Teil von _buildSavePayload()) — siehe _pitStopSyncToDb/_pitStopSyncFromDb.
 var PITSTOP_CFG_KEYS = [
+  'pitStopEnabled',
   'pitStopRequired','pitStopRequiredCount',
   'pitStopPenaltyType','pitStopPenaltyTimeSec','pitStopPenaltyLaps',
   'pitStopMinTimeEnabled','pitStopMinTimeSec','pitStopMinTimeHoldSec',
@@ -2196,6 +2205,8 @@ function _pitStopSyncFromDb() {
     if(db.pitStopSettings[k]!==undefined) cfg[k] = db.pitStopSettings[k];
   });
   _syncPitStopWindowsLength();
+  var tglEn = document.getElementById('tgl-pitStopEnabled');
+  if(tglEn) tglEn.classList.toggle('on', cfg.pitStopEnabled !== false);
 }
 
 // Hält cfg.pitStopWindowsLaps/-Min synchron zur aktuellen Pflicht-Anzahl:
@@ -2295,7 +2306,8 @@ var SHORTCUT_DEFAULTS = {
   reset:        { code:'KeyR',       label:'Reset (P1 und P2)' },
   pitStop:      { code:'KeyB',       label:'Boxenstopp Fahrer 1' },
   pitStopP2:    { code:'KeyN',       label:'Boxenstopp Fahrer 2 (nur VS)' },
-  pitStopSettings: { code:'KeyP',    label:'Boxenstopp-Einstellungen öffnen' },
+  pitStopToggle:   { code:'KeyP',    label:'Boxenstopps ein/aus' },
+  pitStopSettings: { code:'KeyP', shift:true, label:'Boxenstopp-Einstellungen öffnen' },
   saveFile:     { code:'KeyS', ctrl:true, label:'Speichern (JSON-Datei)' },
   loadFile:     { code:'KeyO', ctrl:true, label:'Laden (JSON-Datei, überschreibt alles)' },
   showThreshBar:{ code:'KeyM',       label:'Schwellwert-Anzeige ein/aus' },
@@ -5414,6 +5426,7 @@ function togglePitStop(p) {
   var s = ps[p];
   if(!s || !s.running) return; // nur während einer laufenden Session sinnvoll
   if(sessMode!=='race' && sessMode!=='timed') return; // laut Vorgabe nur Rennen/Zeitrennen
+  if(!cfg.pitStopEnabled) return; // Boxenstopps global ausgeschaltet
   var key = _pitKeyFromP(p);
   var st = pitStop[key];
   if(!st.active) {
@@ -5710,7 +5723,7 @@ function _pitStopReset(p) {
 // die Rennende-Prüfung mehrfach durchläuft).
 function _pitStopCheckAndApplyPenalty(p) {
   var s = ps[p];
-  if(!s || !cfg.pitStopRequired || s.pitStopPenaltyApplied) return false;
+  if(!s || !cfg.pitStopEnabled || !cfg.pitStopRequired || s.pitStopPenaltyApplied) return false;
   if(cfg.pitStopWindowEnabled) return _pitStopCheckAndApplyWindowPenalty(p);
   var done = s.pitStopCount||0;
   var required = Math.max(0, cfg.pitStopRequiredCount||0);
@@ -5833,7 +5846,9 @@ function _pitStopEffectiveLapCount(p) {
 // Rennen zu Training zuverlässig wieder verschwinden.
 function _updatePitBtnVisibility() {
   var camConnected1 = !!(ps[1] && ps[1].stream);
-  var modeOk = (sessMode==='race' || sessMode==='timed');
+  var modeOk = (sessMode==='race' || sessMode==='timed') && cfg.pitStopEnabled;
+  var tglEn = document.getElementById('tgl-pitStopEnabled');
+  if(tglEn) tglEn.classList.toggle('on', !!cfg.pitStopEnabled);
   var wrap1 = document.getElementById('pitBtnWrap1');
   if(wrap1) wrap1.style.display = (camConnected1 && modeOk) ? 'block' : 'none';
   var wrap2 = document.getElementById('pitBtnWrap2');
@@ -5895,7 +5910,7 @@ function _updatePitStopWindowLabels(p) {
   var wrap = document.getElementById('pitWindowLabels'+p);
   var btn = document.getElementById('pitBtn'+p);
   if(!wrap) return;
-  var show = cfg.pitStopRequired && cfg.pitStopWindowEnabled && (sessMode==='race' || sessMode==='timed');
+  var show = cfg.pitStopEnabled && cfg.pitStopRequired && cfg.pitStopWindowEnabled && (sessMode==='race' || sessMode==='timed');
   var windows = show ? _pitStopWindowsForMode() : [];
   if(!show || !windows.length) {
     if(wrap.innerHTML !== '') wrap.innerHTML = '';
@@ -6356,6 +6371,19 @@ function toggleDir(id){
 function tgl(k) {
   cfg[k]=!cfg[k];
   document.getElementById('tgl-'+k).classList.toggle('on',cfg[k]);
+}
+
+// Schaltet die Boxenstopp-Funktion global ein/aus (Rennoptionen-Schalter
+// bzw. Taste P). Während einer laufenden Session gesperrt, damit Buttons,
+// Pflicht und Strafen nicht mitten im Rennen wegfallen/hinzukommen.
+function togglePitStopEnabled() {
+  if((ps[1] && ps[1].running) || (ps[2] && ps[2].running)) {
+    apexAlert('Boxenstopps können während eines laufenden Rennens nicht ein- oder ausgeschaltet werden.');
+    return;
+  }
+  cfg.pitStopEnabled = !cfg.pitStopEnabled;
+  _updatePitBtnVisibility(); // blendet Buttons ein/aus und synchronisiert den Schalter
+  saveToLS();
 }
 
 // Schaltet die Boxenstopp-Pflicht ein/aus — anders als das generische tgl()
@@ -9064,13 +9092,13 @@ function exportData(p) {
   var suggestedName=parts.join(' - ')+'.txt';
   // Filename dialog
   var NL='\n', SEP='='.repeat(54);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.1 - RUNDENZEITEN'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.2 - RUNDENZEITEN'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   STANDARD / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
   if(meta.name) txt+='  Session: '+meta.name+NL;
   if(meta.weather) txt+='  Wetter:  '+meta.weather+NL;
-  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.1'+NL+SEP+NL;
+  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.2'+NL+SEP+NL;
   _exportPendingData={type:'single',txt:txt,suggestedName:suggestedName};
   _openExportModal(suggestedName);
 }
@@ -9095,7 +9123,7 @@ function exportVS() {
     else winner='GLEICHSTAND';
   }
   var NL='\n', SEP='='.repeat(colW*2+5);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.1 - VS ERGEBNISSE'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.2 - VS ERGEBNISSE'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   VS / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
@@ -9108,7 +9136,7 @@ function exportVS() {
     var c2=l2&&i2<l2.length?l2[i2]:'';
     txt+=c1+' | '+c2+NL;
   }
-  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.1'+NL+SEP+NL;
+  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.2'+NL+SEP+NL;
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
   var _s1=ps[1],_s2=ps[2]; var _t1=_s1.totalMs+_s1.penalty,_t2=_s2.totalMs+_s2.penalty; var _l1=_s1.laps.length,_l2=_s2.laps.length;
@@ -9169,6 +9197,13 @@ function loadFromLS(){
 // nicht kennt. Bereits vom Nutzer angepasste Tasten bleiben unangetastet.
 function _ensureShortcutDefaults(){
   if(!db.shortcuts) db.shortcuts = {};
+  // Einmalige Migration: Boxenstopp-Einstellungen lagen früher auf "P" —
+  // "P" schaltet jetzt die Boxenstopps ein/aus, die Einstellungen wandern
+  // auf Shift+P. Nur wenn der Nutzer die alte Standardtaste unverändert hat.
+  if(!db.shortcuts.pitStopToggle && db.shortcuts.pitStopSettings
+     && db.shortcuts.pitStopSettings.code === 'KeyP' && !db.shortcuts.pitStopSettings.ctrl && !db.shortcuts.pitStopSettings.shift) {
+    db.shortcuts.pitStopSettings.shift = true;
+  }
   Object.keys(SHORTCUT_DEFAULTS).forEach(function(action){
     if(!db.shortcuts[action] || !db.shortcuts[action].code) {
       db.shortcuts[action] = JSON.parse(JSON.stringify(SHORTCUT_DEFAULTS[action]));
@@ -9312,6 +9347,7 @@ function onLoadFile(ev){
       if(d.db) Object.assign(db,d.db);
       _ensureShortcutDefaults();
       _pitStopSyncFromDb(); // Boxenstopp-Einstellungen aus der importierten Datei übernehmen
+      _updatePitBtnVisibility(); // Boxenstopps ein/aus ggf. aus der Datei übernommen
       // Profilbilder (Fahrer/Fahrzeuge) aus der Datei zurück in localStorage schreiben
       if(d.photos) {
         Object.keys(d.photos).forEach(function(key){
@@ -15135,6 +15171,8 @@ function _shortcutMatch(e, action) {
   // bei bloßem "s" aus.
   var needsCtrl = !!cfg.ctrl;
   if(e.ctrlKey !== needsCtrl) return false;
+  // Shift ebenso exakt (z.B. "P" = Boxenstopps ein/aus, Shift+P = Einstellungen).
+  if(e.shiftKey !== !!cfg.shift) return false;
   return e.code === cfg.code;
 }
 
@@ -15146,7 +15184,7 @@ function _shortcutMatch(e, action) {
 // (z.B. 'Space' → 'Leertaste', 'KeyB' → 'B', 'ArrowLeft' → '← Links').
 // Rein kosmetisch für die Tabelle — der intern gespeicherte Wert bleibt
 // immer der originale .code-String.
-function _shortcutCodeLabel(code, ctrl) {
+function _shortcutCodeLabel(code, ctrl, shift) {
   var special = {
     Space:'Leertaste', Escape:'Esc', Enter:'Enter', Tab:'Tab',
     ArrowLeft:'← Links', ArrowRight:'→ Rechts', ArrowUp:'↑ Hoch', ArrowDown:'↓ Runter',
@@ -15158,7 +15196,7 @@ function _shortcutCodeLabel(code, ctrl) {
   else if(/^Digit[0-9]$/.test(code)) base = code.slice(5); // Digit5 -> 5
   else if(/^F[0-9]{1,2}$/.test(code)) base = code; // F1..F12
   else base = code;
-  return ctrl ? ('Strg+'+base) : base;
+  return (ctrl ? 'Strg+' : '') + (shift ? 'Shift+' : '') + base;
 }
 
 // Baut die Shortcuts-Tabelle aus db.shortcuts neu auf. Wird beim Öffnen des
@@ -15171,7 +15209,7 @@ function renderShortcutsTable() {
     var entry = db.shortcuts[action];
     return '<tr data-action="'+action+'">'
       + '<td style="font-size:10px;">'+SHORTCUT_DEFAULTS[action].label+'</td>'
-      + '<td><span class="shortcut-key-badge" id="shortcutKey_'+action+'">'+_shortcutCodeLabel(entry.code, entry.ctrl)+'</span></td>'
+      + '<td><span class="shortcut-key-badge" id="shortcutKey_'+action+'">'+_shortcutCodeLabel(entry.code, entry.ctrl, entry.shift)+'</span></td>'
       + '<td><button class="tbl-btn" onclick="_shortcutStartCapture(\''+action+'\')" id="shortcutBtn_'+action+'">ÄNDERN</button></td>'
       + '</tr>';
   }).join('')
@@ -15224,12 +15262,13 @@ function _shortcutStartCapture(action) {
       return;
     }
     var capturedCtrl = e.ctrlKey;
+    var capturedShift = e.shiftKey;
     // Konfliktprüfung: dieselbe Tasten-KOMBINATION (Taste + Strg-Zustand)
     // darf nicht bereits einer ANDEREN Aktion zugewiesen sein — "S" und
     // "Strg+S" gelten dabei bewusst als unterschiedliche, jeweils frei
     // vergebbare Shortcuts.
     var conflictAction = Object.keys(db.shortcuts).find(function(a){
-      return a !== action && db.shortcuts[a].code === e.code && !!db.shortcuts[a].ctrl === capturedCtrl;
+      return a !== action && db.shortcuts[a].code === e.code && !!db.shortcuts[a].ctrl === capturedCtrl && !!db.shortcuts[a].shift === capturedShift;
     });
     if(conflictAction) {
       apexAlert('Diese Taste ist bereits belegt für:\n"'+SHORTCUT_DEFAULTS[conflictAction].label+'"\n\nBitte eine andere Taste wählen oder zuerst dort ändern.');
@@ -15240,6 +15279,7 @@ function _shortcutStartCapture(action) {
     }
     db.shortcuts[action].code = e.code;
     db.shortcuts[action].ctrl = capturedCtrl;
+    db.shortcuts[action].shift = capturedShift;
     saveToLS(); // automatische Speicherung — db.shortcuts ist Teil von db
     renderShortcutsTable();
   }
@@ -15290,6 +15330,7 @@ document.addEventListener('keydown',e=>{
   // zusätzlichen Bedingungen nötig außer der VS-Einschränkung für P2.
   if(_shortcutMatch(e,'pitStop'))   { e.preventDefault(); togglePitStop(1); }
   if(_shortcutMatch(e,'pitStopP2') && appMode==='vs') { e.preventDefault(); togglePitStop(2); }
+  if(_shortcutMatch(e,'pitStopToggle')) { e.preventDefault(); togglePitStopEnabled(); }
   if(_shortcutMatch(e,'pitStopSettings')) { e.preventDefault(); openPitStopSettingsModal(); }
   // Speichern/Laden: preventDefault ist hier besonders wichtig, da Strg+S/O
   // sonst den Browser-eigenen "Seite speichern"/"Datei öffnen"-Dialog auslöst.
@@ -16697,7 +16738,7 @@ apexAutoSaveInit(); // AutoSave + Folder UI initialisieren
 <!-- ═══ BOXENSTOPP-EINSTELLUNGEN (konsolidiertes Popup) ═══
      Fasst Pflicht, Strafe und Mindeststandzeit (inkl. Zufallsgenerator) an
      einer Stelle zusammen. Öffnen über den Rennoptionen-Button oder das
-     Tastenkürzel "p" (siehe SHORTCUT_DEFAULTS.pitStopSettings). -->
+     Tastenkürzel Shift+P (siehe SHORTCUT_DEFAULTS.pitStopSettings). -->
 <div class="modal-backdrop" id="pitStopSettingsModal">
   <div class="modal" style="width:460px;">
     <div class="modal-hdr">
