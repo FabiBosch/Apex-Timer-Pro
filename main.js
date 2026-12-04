@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
@@ -23,12 +23,63 @@ function logUpdate(line) {
     fs.appendFileSync(updateLogPath, '[' + new Date().toISOString() + '] ' + line + '\n');
   } catch (e) {}
 }
+// Update-Status zusätzlich an die Oberfläche melden (Hinweis unten rechts in
+// der App, siehe docs/index.html: _apexUpdateUI). Der letzte Stand wird
+// gemerkt und nach dem Laden der Seite erneut gesendet, weil der Check
+// direkt beim Start läuft und Ereignisse sonst vor dem Seitenaufbau verloren
+// gingen.
+var mainWin = null;
+var updateState = null;
+function sendUpdateState(state) {
+  updateState = state;
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('apex:update-status', state);
+}
 autoUpdater.on('checking-for-update', () => logUpdate('Suche nach Updates… (aktuelle Version: ' + app.getVersion() + ')'));
-autoUpdater.on('update-available', (info) => logUpdate('Update verfügbar: ' + info.version));
+autoUpdater.on('update-available', (info) => {
+  logUpdate('Update verfügbar: ' + info.version);
+  sendUpdateState({ status: 'available', version: info.version, percent: 0 });
+});
 autoUpdater.on('update-not-available', (info) => logUpdate('Kein Update verfügbar, neueste Version: ' + info.version));
-autoUpdater.on('error', (err) => logUpdate('FEHLER: ' + (err && (err.stack || err.message) || err)));
-autoUpdater.on('download-progress', (p) => logUpdate('Download läuft: ' + Math.round(p.percent) + '%'));
-autoUpdater.on('update-downloaded', (info) => logUpdate('Update heruntergeladen (' + info.version + ') — wird beim nächsten Neustart installiert.'));
+autoUpdater.on('error', (err) => {
+  logUpdate('FEHLER: ' + (err && (err.stack || err.message) || err));
+  // Nur melden, wenn gerade ein Download lief — ein fehlgeschlagener Check
+  // (z.B. offline) soll keinen Hinweis erzeugen.
+  if (updateState && (updateState.status === 'available' || updateState.status === 'downloading')) {
+    sendUpdateState({ status: 'error', version: updateState.version, message: String((err && err.message) || err) });
+  }
+});
+autoUpdater.on('download-progress', (p) => {
+  logUpdate('Download läuft: ' + Math.round(p.percent) + '%');
+  sendUpdateState({ status: 'downloading', version: updateState && updateState.version, percent: Math.round(p.percent) });
+});
+autoUpdater.on('update-downloaded', (info) => {
+  logUpdate('Update heruntergeladen (' + info.version + ') — wird beim nächsten Neustart installiert.');
+  sendUpdateState({ status: 'downloaded', version: info.version, percent: 100 });
+});
+// Manuelle Update-Prüfung (Button in Einstellungen → UPDATES). Ignoriert den
+// Mindestabstand des automatischen Checks beim Start, da bewusst ausgelöst.
+// Findet sie ein Update, startet der Download automatisch, und der Hinweis
+// unten rechts zeigt den Fortschritt (über die Ereignisse oben).
+ipcMain.handle('apex:app-version', () => app.getVersion());
+ipcMain.handle('apex:update-check', async () => {
+  if (!app.isPackaged) return { status: 'dev' };
+  // Läuft schon ein Download oder ist das Update schon da → aktuellen Stand melden
+  if (updateState && updateState.status !== 'error') return updateState;
+  try {
+    markUpdateChecked();
+    logUpdate('Manuelle Update-Prüfung');
+    const r = await autoUpdater.checkForUpdates();
+    const latest = r && r.updateInfo && r.updateInfo.version;
+    const available = r && (typeof r.isUpdateAvailable === 'boolean' ? r.isUpdateAvailable : (latest && latest !== app.getVersion()));
+    return available ? { status: 'available', version: latest, percent: 0 } : { status: 'none', version: latest || app.getVersion() };
+  } catch (e) {
+    return { status: 'error', message: String((e && e.message) || e) };
+  }
+});
+// "Jetzt neu starten" im Update-Hinweis: App beenden und Update sofort installieren.
+ipcMain.on('apex:update-install-now', () => {
+  if (updateState && updateState.status === 'downloaded') autoUpdater.quitAndInstall();
+});
 
 // Verhindert, dass wiederholte Neustarts (z.B. beim Testen) den Update-Check
 // zu oft auslösen und GitHubs Secondary-Rate-Limit (429 "Too many requests")
@@ -67,6 +118,28 @@ function createWindow() {
   });
 
   win.loadFile(path.join(__dirname, 'docs', 'index.html'));
+  mainWin = win;
+  win.webContents.on('did-finish-load', () => {
+    if (updateState) win.webContents.send('apex:update-status', updateState);
+  });
+
+  // Nur zum Testen des Update-Hinweises in der Entwicklerversion (npm start),
+  // dort sucht electron-updater nicht nach Updates: mit der Umgebungsvariable
+  // APEX_SIMULATE_UPDATE=1 wird ein Download-Ablauf vorgespielt.
+  if (!app.isPackaged && process.env.APEX_SIMULATE_UPDATE) {
+    win.webContents.once('did-finish-load', () => {
+      var pct = 0;
+      setTimeout(() => {
+        sendUpdateState({ status: 'available', version: '9.9.9', percent: 0 });
+        var t = setInterval(() => {
+          pct += 10;
+          if (pct < 100) { sendUpdateState({ status: 'downloading', version: '9.9.9', percent: pct }); return; }
+          clearInterval(t);
+          sendUpdateState({ status: 'downloaded', version: '9.9.9', percent: 100 });
+        }, 700);
+      }, 2000);
+    });
+  }
 
   // F11 = echtes Vollbild ohne Fensterrahmen/Titelleiste (win.setFullScreen,
   // nicht die DOM-Fullscreen-API) — muss im Main-Prozess behandelt werden,

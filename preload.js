@@ -17,3 +17,20 @@ contextBridge.exposeInMainWorld('apexSyncBridge', {
     ipcRenderer.on('apex:server-info', (_event, info) => cb(info));
   }
 });
+
+// Brücke für den Auto-Updater: Status-Meldungen (verfügbar / Download-
+// Fortschritt / heruntergeladen / Fehler) und "Jetzt neu starten".
+contextBridge.exposeInMainWorld('apexUpdater', {
+  onStatus(cb) {
+    ipcRenderer.on('apex:update-status', (_event, state) => cb(state));
+  },
+  installNow() {
+    ipcRenderer.send('apex:update-install-now');
+  },
+  check() {
+    return ipcRenderer.invoke('apex:update-check');
+  },
+  getVersion() {
+    return ipcRenderer.invoke('apex:app-version');
+  }
+});
