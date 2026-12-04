@@ -20,7 +20,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Apex Timer Pro V1.3.3 (build 20261204-1200)</title>
+<title>Apex Timer Pro V1.3.4 (build 20261204-1800)</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap');
 :root{
@@ -543,7 +543,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
 
 <!-- ═══════════════ HEADER ═══════════════ -->
 <header>
-  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.3</span></div>
+  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.4</span></div>
   <div class="hdr-center" style="display:flex;gap:8px;align-items:center;">
 
     <button class="app-mode-btn active" id="amStd" onclick="setAppMode('std')">STANDARD</button>
@@ -4227,6 +4227,24 @@ async function connectCam(p) {
   if(devId) con.video.deviceId={exact:devId};
   try {
     s.stream=await navigator.mediaDevices.getUserMedia(con);
+    // Manche Kameras (beobachtet u.a. unter Windows) liefern beim ALLERERSTEN
+    // Öffnen nach App-Start ein kleineres 4:3-Format (z.B. 640×480) statt der
+    // angeforderten Auflösung — erst ein erneutes Verbinden liefert das
+    // richtige Bild. Das wird hier automatisch einmal nachgeholt, wenn das
+    // gelieferte Bild kleiner als die gewählte Auflösung ist. Unterstützt die
+    // Kamera die Auflösung wirklich nicht, bleibt es beim zweiten Ergebnis.
+    try {
+      var _vt=s.stream.getVideoTracks()[0];
+      var _st=_vt && _vt.getSettings ? _vt.getSettings() : {};
+      if(_st.width && _st.height && (_st.width<parseInt(w) || _st.height<parseInt(h))) {
+        s.stream.getTracks().forEach(function(t){ t.stop(); });
+        s.stream=null;
+        await new Promise(function(r){ setTimeout(r, 300); });
+        s.stream=await navigator.mediaDevices.getUserMedia(con);
+      }
+    } catch(_reopenErr) {
+      if(!s.stream) throw _reopenErr; // erneutes Öffnen fehlgeschlagen → normale Fehlermeldung unten
+    }
     const vid=document.getElementById('vid'+p);
     if(!vid){ console.warn('No vid'+p+' element'); }
     else { vid.srcObject=s.stream; vid.style.display='block'; }
@@ -9119,13 +9137,13 @@ function exportData(p) {
   var suggestedName=parts.join(' - ')+'.txt';
   // Filename dialog
   var NL='\n', SEP='='.repeat(54);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.3 - RUNDENZEITEN'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.4 - RUNDENZEITEN'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   STANDARD / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
   if(meta.name) txt+='  Session: '+meta.name+NL;
   if(meta.weather) txt+='  Wetter:  '+meta.weather+NL;
-  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.3'+NL+SEP+NL;
+  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.4'+NL+SEP+NL;
   _exportPendingData={type:'single',txt:txt,suggestedName:suggestedName};
   _openExportModal(suggestedName);
 }
@@ -9150,7 +9168,7 @@ function exportVS() {
     else winner='GLEICHSTAND';
   }
   var NL='\n', SEP='='.repeat(colW*2+5);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.3 - VS ERGEBNISSE'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.4 - VS ERGEBNISSE'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   VS / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
@@ -9163,7 +9181,7 @@ function exportVS() {
     var c2=l2&&i2<l2.length?l2[i2]:'';
     txt+=c1+' | '+c2+NL;
   }
-  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.3'+NL+SEP+NL;
+  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.4'+NL+SEP+NL;
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
   var _s1=ps[1],_s2=ps[2]; var _t1=_s1.totalMs+_s1.penalty,_t2=_s2.totalMs+_s2.penalty; var _l1=_s1.laps.length,_l2=_s2.laps.length;
@@ -16063,6 +16081,7 @@ function _apexCastDocHtml(initialTheme) {
 var REPLAY_PRE_MS  = 1000;   // Sekunden vor der Zieldurchfahrt
 var REPLAY_POST_MS = 1000;   // Sekunden nach der Zieldurchfahrt
 var REPLAY_CHUNK_MS = 500;   // Granularität des Ringpuffers
+var REPLAY_MAX_W = 854, REPLAY_MAX_H = 480, REPLAY_FPS = 30; // Größe/Bildrate der Replay-Aufnahme (Messung nutzt weiter das volle Kamerabild)
 var REPLAY_DB_NAME  = 'apexReplayDB';
 var REPLAY_DB_VERSION = 1;
 var REPLAY_STORE    = 'clips';
@@ -16182,16 +16201,48 @@ function _replayStart(p) {
   // Eigene, verkleinerte Kopie des Kamerabilds nur für die Replay-Aufnahme
   // (max. 854×480 @ 30 fps): Die Kamera läuft für die Messung oft mit
   // 1920×1080 @ 60 fps, und genau diese Datenmenge dauerhaft zu codieren
-  // war der Grund für das ruckelnde Kamerabild. Der Browser skaliert bzw.
-  // lässt Bilder nur für diese Kopie aus — das Original-Bild, das angezeigt
-  // und für die Bewegungserkennung ausgewertet wird, bleibt unverändert.
-  var srcTrack = s.stream.getVideoTracks()[0];
-  var recTrack = null, recStream = s.stream;
-  if (srcTrack && srcTrack.clone) {
-    try { recTrack = srcTrack.clone(); recStream = new MediaStream([recTrack]); } catch(e) { recTrack = null; recStream = s.stream; }
+  // war der Grund für das ruckelnde Kamerabild.
+  // Die Kopie entsteht über einen kleinen Canvas, auf den das Videobild
+  // gezeichnet wird. WICHTIG: NICHT per applyConstraints() auf einem
+  // geklonten Kamera-Track verkleinern — Chromium hat daraufhin die Kamera
+  // SELBST auf ein natives 4:3-Format (z.B. 640×480) umgestellt, wodurch
+  // auch das angezeigte Bild und die Bewegungserkennung nur noch 4:3 in
+  // niedriger Auflösung bekamen (Fehler in v1.3.3). Der Canvas-Weg fasst
+  // die Kamera nicht an.
+  var vidEl = document.getElementById('vid'+p);
+  var recCanvas = null, recCtx = null, recStream = s.stream;
+  if (vidEl && typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype.captureStream) {
+    try {
+      recCanvas = document.createElement('canvas');
+      recCtx = recCanvas.getContext('2d', { alpha: false });
+      recStream = recCanvas.captureStream(REPLAY_FPS);
+    } catch(e) { recCanvas = null; recCtx = null; recStream = s.stream; }
   }
-  var buf = { segments: [], currentSeg: null, mimeType: mimeType, restartTimer: null, stream: s.stream, recTrack: recTrack, starting: true };
+  var buf = { segments: [], currentSeg: null, mimeType: mimeType, restartTimer: null, stream: s.stream,
+              recStream: recStream !== s.stream ? recStream : null, drawRaf: null, starting: true };
   _replayRing[p] = buf;
+
+  // Zeichnet das aktuelle Kamerabild verkleinert (Seitenverhältnis wie die
+  // Kamera) auf den Replay-Canvas. Gibt false zurück, solange die Kamera
+  // noch keine Bildgröße meldet.
+  function drawReplayFrame() {
+    var vw = vidEl.videoWidth, vh = vidEl.videoHeight;
+    if (!vw || !vh) return false;
+    var sc = Math.min(1, REPLAY_MAX_W / vw, REPLAY_MAX_H / vh);
+    var w = Math.max(2, Math.round(vw * sc / 2) * 2), h = Math.max(2, Math.round(vh * sc / 2) * 2); // gerade Maße für den Encoder
+    if (recCanvas.width !== w)  recCanvas.width = w;
+    if (recCanvas.height !== h) recCanvas.height = h;
+    recCtx.drawImage(vidEl, 0, 0, w, h);
+    return true;
+  }
+  function drawLoop() {
+    if (_replayRing[p] !== buf) return;
+    buf.drawRaf = requestAnimationFrame(drawLoop);
+    var now = performance.now();
+    if (buf.lastDraw && now - buf.lastDraw < 1000 / REPLAY_FPS - 4) return; // nicht öfter zeichnen als aufgenommen wird
+    buf.lastDraw = now;
+    if (drawReplayFrame() && buf.starting) begin(); // Aufnahme erst starten, wenn das erste Bild in richtiger Größe vorliegt
+  }
 
   function startSegment() {
     if (_replayRing[p] !== buf) return; // gestoppt, während ein alter Recorder noch beendet wurde
@@ -16222,14 +16273,9 @@ function _replayStart(p) {
     startSegment();
     buf.restartTimer = setInterval(segmentTick, REPLAY_SEGMENT_MS);
   }
-  // Erst nach dem Verkleinern aufnehmen, damit kein Segment mit wechselnder
-  // Auflösung entsteht. Lehnt der Browser die Verkleinerung ab, wird wie
-  // bisher in Originalgröße aufgenommen (nur langsamer, aber funktionsfähig).
-  if (recTrack && recTrack.applyConstraints) {
-    recTrack.applyConstraints({ width:{max:854}, height:{max:480}, frameRate:{max:30} }).then(begin, begin);
-  } else {
-    begin();
-  }
+  // Ohne Canvas-Unterstützung wie früher direkt den Kamera-Stream aufnehmen
+  // (funktionsfähig, nur rechenintensiver).
+  if (recCanvas) drawLoop(); else begin();
 
   function segmentTick(){
     var oldRec = buf.currentSeg ? buf.currentSeg.recorder : null;
@@ -16260,7 +16306,8 @@ function _replayStop(p) {
       try { buf.currentSeg.recorder.stop(); } catch(e){}
     }
     // Die eigene Replay-Kopie des Kamerabilds freigeben (das Original stoppt connectCam/disconnectCam)
-    if (buf.recTrack) { try { buf.recTrack.stop(); } catch(e){} }
+    if (buf.drawRaf) cancelAnimationFrame(buf.drawRaf);
+    if (buf.recStream) { try { buf.recStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){} }
   }
   delete _replayRing[p];
 }

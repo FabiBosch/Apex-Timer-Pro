@@ -1,6 +1,6 @@
 {
   "name": "apextimerpro",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Apex Timer Pro - Carrera-Bahn Zeitmessung",
   "main": "main.js",
   "scripts": {
