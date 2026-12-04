@@ -1,6 +1,6 @@
 {
   "name": "apextimerpro",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "description": "Apex Timer Pro - Carrera-Bahn Zeitmessung",
   "main": "main.js",
   "scripts": {
@@ -21,6 +21,7 @@
   "build": {
     "appId": "com.fabi.apextimerpro",
     "productName": "Apex Timer Pro",
+    "afterAllArtifactBuild": "./copy-installer.js",
     "directories": {
       "output": "dist"
     },

@@ -20,7 +20,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Apex Timer Pro V1.3.2 (build 20261011-1200)</title>
+<title>Apex Timer Pro V1.3.3 (build 20261204-1200)</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap');
 :root{
@@ -543,7 +543,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
 
 <!-- ═══════════════ HEADER ═══════════════ -->
 <header>
-  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.2</span></div>
+  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.3</span></div>
   <div class="hdr-center" style="display:flex;gap:8px;align-items:center;">
 
     <button class="app-mode-btn active" id="amStd" onclick="setAppMode('std')">STANDARD</button>
@@ -4544,6 +4544,31 @@ const THRESH_BAR_SCALE_MAX = 15;
 // Width of each guard band and center band in VIDEO pixels (scaled from screen)
 const GUARD_VID_PX = 12;   // ~half width of band captured per zone
 
+// ─── Performance-Helfer für die Bewegungserkennung ───
+// Canvas-Größe nur setzen, wenn sie sich wirklich ändert: jede Zuweisung an
+// width/height (auch mit identischem Wert) verwirft und reallokiert den
+// kompletten Canvas-Puffer — das passierte vorher jeden Frame.
+function _sizeCanvas(c, w, h) {
+  w = w >>> 0; h = h >>> 0; // gleiche Ganzzahl-Konvertierung wie die Canvas-Properties selbst
+  var changed = false;
+  if(c.width !== w)  { c.width = w;  changed = true; }
+  if(c.height !== h) { c.height = h; changed = true; }
+  return changed;
+}
+
+// Eigener, unsichtbarer Hilfs-Canvas pro Messzone (statt eines geteilten
+// #hc1, der im VS-Modus jeden Frame zwischen zwei Zonengrößen hin- und
+// hergeschaltet wurde). willReadFrequently hält den Canvas im Arbeitsspeicher,
+// statt ihn auf der GPU zu rendern und bei jedem getImageData() synchron
+// zurückzulesen — das war der teuerste Einzelschritt pro Frame.
+var _scratchCanvases = {};
+function _scratchCtx(key, w, h) {
+  var c = _scratchCanvases[key];
+  if(!c) { c = _scratchCanvases[key] = document.createElement('canvas'); c._ctx = c.getContext('2d', { willReadFrequently: true }); }
+  if(!_sizeCanvas(c, w, h)) c._ctx.clearRect(0, 0, c.width, c.height); // bei gleicher Größe wie vorher (Reset) leeren
+  return c._ctx;
+}
+
 function startMotion(p) {
   if(ps[p].motionRafId) cancelAnimationFrame(ps[p].motionRafId);
   ps[p]['_pfstrip_1']=null; ps[p]['_pfstrip_2s']=null;
@@ -4573,7 +4598,7 @@ function detectMotionVS() {
   var r2=_sampleZone(vid,hcEl,camR,'dz2std','dzl2std','2s',ps[2]);
 
   // Draw both zones on the same canvas in one pass
-  mcEl.width=camR.width; mcEl.height=camR.height;
+  _sizeCanvas(mcEl, camR.width, camR.height); // nur bei Größenänderung neu anlegen, clearRect leert danach
   var ctx=mcEl.getContext('2d');
   ctx.clearRect(0,0,mcEl.width,mcEl.height);
   if(cfg.showZone) {
@@ -4627,8 +4652,7 @@ function _sampleZone(vid, hcEl, camR, dzId, lineId, pk, sp) {
   // Drehpunkt der Zone in Video-Pixeln (Zonen-Mittelpunkt, unrotiert)
   var pivotVX=vx+vW/2, pivotVY=vy+vH/2;
 
-  hcEl.width=vW; hcEl.height=vH;
-  var ctx2=hcEl.getContext('2d');
+  var ctx2=_scratchCtx('zone'+pk, vW, vH);
   if(!rotDeg){
     // Schnellpfad ohne Rotation — unverändertes Verhalten
     ctx2.drawImage(vid,vx,vy,vW,vH,0,0,vW,vH);
@@ -4657,7 +4681,7 @@ function _sampleZone(vid, hcEl, camR, dzId, lineId, pk, sp) {
   }
   var cur=ctx2.getImageData(0,0,vW,vH).data;
   var prev=sp['_prev_'+pk];
-  sp['_prev_'+pk]=new Uint8ClampedArray(cur);
+  sp['_prev_'+pk]=cur; // getImageData liefert jedes Mal ein neues Array — eine zusätzliche Kopie ist nicht nötig
 
   // Use P2-specific sensitivity if available and this is P2 zone
   var thresh=parseInt((document.getElementById('sensiRange')||{value:'8'}).value)||8;
@@ -5069,12 +5093,17 @@ function _updateThreshFader(pk, camR, zx, zy, zw, zh, rotDeg) {
   );
   var pivotX=zx+zw/2;
   var left=Math.max(2, Math.min(pivotX+reach+gap, camR.width-FW-2));
+  var sensiEl=document.getElementById('sensiRange');
+  if(sensiEl && document.activeElement!==inp && inp.value!==sensiEl.value) inp.value=sensiEl.value;
+  // Läuft jeden Kamera-Frame: Styles nur schreiben, wenn sich Lage/Größe
+  // tatsächlich geändert haben (spart unnötige Style-Neuberechnungen).
+  var geoKey=left+'|'+zy+'|'+zh;
+  if(wrap._apexGeoKey===geoKey && wrap.style.display==='block') return;
+  wrap._apexGeoKey=geoKey;
   wrap.style.display='block';
   wrap.style.left=left+'px'; wrap.style.top=zy+'px';
   wrap.style.width=FW+'px'; wrap.style.height=zh+'px';
   inp.style.width=zh+'px'; inp.style.height=FW+'px';
-  var sensiEl=document.getElementById('sensiRange');
-  if(sensiEl && document.activeElement!==inp) inp.value=sensiEl.value;
 }
 function _onThreshFaderInput(val) {
   var sensiEl=document.getElementById('sensiRange');
@@ -5097,10 +5126,9 @@ function _resetThreshFader() {
 // Zonen-Mittelpunkt (Video-Pixel). Die drei Bänder werden anschließend als
 // einfache, unrotierte Teilbereiche aus diesem einen Streifen gelesen — die
 // Rotation muss dadurch nur EINMAL pro Zone und Frame angewendet werden. ───
-function _captureZoneStrip(vid, hcEl, stripX, stripY, stripW, stripH, rotDeg, pivotVX, pivotVY) {
+function _captureZoneStrip(vid, scratchKey, stripX, stripY, stripW, stripH, rotDeg, pivotVX, pivotVY) {
   if(stripW<=0||stripH<=0) return null;
-  hcEl.width=stripW; hcEl.height=stripH;
-  const ctx=hcEl.getContext('2d');
+  const ctx=_scratchCtx(scratchKey, stripW, stripH);
   if(!rotDeg){
     // Schnellpfad ohne Rotation — unverändertes Verhalten
     ctx.drawImage(vid, stripX, stripY, stripW, stripH, 0, 0, stripW, stripH);
@@ -5159,7 +5187,6 @@ function detectMotion(pid) {
   if(!dzEl||!lineEl) return;
 
   const mcEl=document.getElementById('mc'+camIdx);
-  const hcEl=document.getElementById('hc'+camIdx);
   const sp=ps[pIdx];
   if(!sp) return;
 
@@ -5211,9 +5238,9 @@ function detectMotion(pid) {
   const pivotVX=Math.round((zx-ox+zw*0.5)/scale);
   const pivotVY=Math.round((zy-oy+zh*0.5)/scale);
 
-  const stripCur=_captureZoneStrip(vid,hcEl,stripX,stripY,stripW,stripH,rotDeg,pivotVX,pivotVY);
+  const stripCur=_captureZoneStrip(vid,'strip'+pk,stripX,stripY,stripW,stripH,rotDeg,pivotVX,pivotVY);
   const stripPrev=sp['_pfstrip_'+pk];
-  sp['_pfstrip_'+pk]=stripCur?new Uint8ClampedArray(stripCur):null;
+  sp['_pfstrip_'+pk]=stripCur||null; // getImageData liefert jedes Mal ein neues Array — keine Kopie nötig
 
   const LresMotPct=_bandMotPct(stripCur,stripPrev,stripW,stripH, lgx-stripX, Math.max(1,lgw));
   const CresMotPct=_bandMotPct(stripCur,stripPrev,stripW,stripH, cx -stripX, Math.max(1,cw));
@@ -5300,7 +5327,7 @@ function detectMotion(pid) {
 const DIR_GUIDE_PX = 50;
 
 function drawZoneOverlay(mc, camR, dzR, lineFrac, camIdx, isP2, motPct, lMotPct, rMotPct, lastDir, filterDir, rotDeg) {
-  mc.width=camR.width; mc.height=camR.height;
+  _sizeCanvas(mc, camR.width, camR.height); // nur bei Größenänderung neu anlegen, clearRect leert danach
   const ctx=mc.getContext('2d');
   ctx.clearRect(0,0,mc.width,mc.height);
   if(!cfg.showZone) { _hideThreshFader(isP2?'2s':'1'); return; }
@@ -9092,13 +9119,13 @@ function exportData(p) {
   var suggestedName=parts.join(' - ')+'.txt';
   // Filename dialog
   var NL='\n', SEP='='.repeat(54);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.2 - RUNDENZEITEN'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.3 - RUNDENZEITEN'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   STANDARD / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
   if(meta.name) txt+='  Session: '+meta.name+NL;
   if(meta.weather) txt+='  Wetter:  '+meta.weather+NL;
-  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.2'+NL+SEP+NL;
+  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.3'+NL+SEP+NL;
   _exportPendingData={type:'single',txt:txt,suggestedName:suggestedName};
   _openExportModal(suggestedName);
 }
@@ -9123,7 +9150,7 @@ function exportVS() {
     else winner='GLEICHSTAND';
   }
   var NL='\n', SEP='='.repeat(colW*2+5);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.2 - VS ERGEBNISSE'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.3 - VS ERGEBNISSE'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   VS / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
@@ -9136,7 +9163,7 @@ function exportVS() {
     var c2=l2&&i2<l2.length?l2[i2]:'';
     txt+=c1+' | '+c2+NL;
   }
-  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.2'+NL+SEP+NL;
+  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.3'+NL+SEP+NL;
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
   var _s1=ps[1],_s2=ps[2]; var _t1=_s1.totalMs+_s1.penalty,_t2=_s2.totalMs+_s2.penalty; var _l1=_s1.laps.length,_l2=_s2.laps.length;
@@ -16047,7 +16074,11 @@ var _replaySupported = (typeof MediaRecorder !== 'undefined') && (typeof indexed
 
 function _replayPickMimeType() {
   if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
-  var candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+  // VP8 vor VP9: VP9 wird in Software codiert und ist dabei ein Mehrfaches
+  // rechenintensiver — bei dauerhaft mitlaufender Aufnahme brachte das das
+  // Kamerabild zum Ruckeln. Für 2-Sekunden-Clips ist VP8 völlig ausreichend,
+  // der Container (WebM) bleibt derselbe.
+  var candidates = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm', 'video/mp4'];
   for (var i=0;i<candidates.length;i++) {
     if (MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
   }
@@ -16146,14 +16177,27 @@ function _replayStart(p) {
   if (!_replaySupported || !cfg.instantReplay) return;
   var s = ps[p]; if (!s || !s.stream) return;
   var existing = _replayRing[p];
-  if (existing && existing.restartTimer) return; // läuft schon
+  if (existing && (existing.restartTimer || existing.starting)) return; // läuft schon
   var mimeType = _replayPickMimeType();
-  var buf = { segments: [], currentSeg: null, mimeType: mimeType, restartTimer: null, stream: s.stream };
+  // Eigene, verkleinerte Kopie des Kamerabilds nur für die Replay-Aufnahme
+  // (max. 854×480 @ 30 fps): Die Kamera läuft für die Messung oft mit
+  // 1920×1080 @ 60 fps, und genau diese Datenmenge dauerhaft zu codieren
+  // war der Grund für das ruckelnde Kamerabild. Der Browser skaliert bzw.
+  // lässt Bilder nur für diese Kopie aus — das Original-Bild, das angezeigt
+  // und für die Bewegungserkennung ausgewertet wird, bleibt unverändert.
+  var srcTrack = s.stream.getVideoTracks()[0];
+  var recTrack = null, recStream = s.stream;
+  if (srcTrack && srcTrack.clone) {
+    try { recTrack = srcTrack.clone(); recStream = new MediaStream([recTrack]); } catch(e) { recTrack = null; recStream = s.stream; }
+  }
+  var buf = { segments: [], currentSeg: null, mimeType: mimeType, restartTimer: null, stream: s.stream, recTrack: recTrack, starting: true };
+  _replayRing[p] = buf;
 
   function startSegment() {
+    if (_replayRing[p] !== buf) return; // gestoppt, während ein alter Recorder noch beendet wurde
     var rec;
     try {
-      rec = mimeType ? new MediaRecorder(s.stream, {mimeType: mimeType}) : new MediaRecorder(s.stream);
+      rec = mimeType ? new MediaRecorder(recStream, {mimeType: mimeType}) : new MediaRecorder(recStream);
     } catch(e) { return; }
     var seg = { recorder: rec, chunks: [], headerChunk: null, segStartTs: Date.now(),
                 mimeType: mimeType || rec.mimeType || 'video/webm' };
@@ -16172,8 +16216,22 @@ function _replayStart(p) {
     buf.currentSeg = seg;
   }
 
-  startSegment();
-  buf.restartTimer = setInterval(function(){
+  function begin() {
+    if (_replayRing[p] !== buf) return; // inzwischen gestoppt (Kamera getrennt/gewechselt)
+    buf.starting = false;
+    startSegment();
+    buf.restartTimer = setInterval(segmentTick, REPLAY_SEGMENT_MS);
+  }
+  // Erst nach dem Verkleinern aufnehmen, damit kein Segment mit wechselnder
+  // Auflösung entsteht. Lehnt der Browser die Verkleinerung ab, wird wie
+  // bisher in Originalgröße aufgenommen (nur langsamer, aber funktionsfähig).
+  if (recTrack && recTrack.applyConstraints) {
+    recTrack.applyConstraints({ width:{max:854}, height:{max:480}, frameRate:{max:30} }).then(begin, begin);
+  } else {
+    begin();
+  }
+
+  function segmentTick(){
     var oldRec = buf.currentSeg ? buf.currentSeg.recorder : null;
     if (oldRec && oldRec.state !== 'inactive') {
       // WICHTIG: den neuen Recorder erst starten, nachdem der alte
@@ -16191,9 +16249,7 @@ function _replayStart(p) {
     } else {
       startSegment();
     }
-  }, REPLAY_SEGMENT_MS);
-
-  _replayRing[p] = buf;
+  }
 }
 
 function _replayStop(p) {
@@ -16203,6 +16259,8 @@ function _replayStop(p) {
     if (buf.currentSeg && buf.currentSeg.recorder && buf.currentSeg.recorder.state !== 'inactive') {
       try { buf.currentSeg.recorder.stop(); } catch(e){}
     }
+    // Die eigene Replay-Kopie des Kamerabilds freigeben (das Original stoppt connectCam/disconnectCam)
+    if (buf.recTrack) { try { buf.recTrack.stop(); } catch(e){} }
   }
   delete _replayRing[p];
 }
