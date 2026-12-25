@@ -20,7 +20,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Apex Timer Pro V1.3.7 (build 20261225-1300)</title>
+<title>Apex Timer Pro V1.3.8 (build 20261225-1248)</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap');
 :root{
@@ -217,6 +217,7 @@ canvas.hc{display:none;}
 .hud-status-light.yellow{background:radial-gradient(circle at 35% 35%,#ffe033,#cc9900);border-color:#997700;box-shadow:0 0 18px rgba(255,214,0,.92),0 0 36px rgba(255,214,0,.4),inset 0 3px 5px rgba(255,255,255,.2);}
 .hud-lbl{font-family:'Share Tech Mono',monospace;font-size:7px;letter-spacing:2px;color:var(--text-dim);}
 /* Fixed-width values: widest possible string is 00:00:00.000 = 12 chars in Orbitron */
+.tn{display:inline-block;width:var(--tnw,.8em);text-align:center;} /* feste Ziffernbreite, siehe setTimerText() */
 .hud-val{font-family:'Orbitron',monospace;font-weight:700;color:var(--accent);line-height:1.2;white-space:nowrap;display:inline-block;font-variant-numeric:tabular-nums;}
 .hud-val.sm{font-size:14px; min-width:2.4ch; width:2.4ch;}   /* lap number */
 .hud-val.md{font-size:14px; min-width:8.5ch; width:8.5ch;}   /* mm:ss.ccc */
@@ -403,6 +404,21 @@ canvas.hc{display:none;}
 .mtab-content{min-height:var(--mtab-min-h, auto);}
 .msec{margin-bottom:18px;}
 .msec-title{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--text-dim);margin-bottom:10px;text-transform:uppercase;}
+/* ── Info-Punkte (ⓘ) wie im aPlayer Pro: Erklärtexte stehen nicht mehr
+   ausgeschrieben in der Oberfläche, sondern im Tooltip eines kleinen
+   runden "i". Der Punkt sitzt immer am RECHTEN Rand der Abschnitts-
+   überschrift (bzw. einer eigenen Info-Zeile), dadurch liegen alle Punkte
+   eines Fensters senkrecht auf einer Achse. Siehe _apexInitInfoDots(). */
+.info-text{display:none !important;}
+.has-info{display:flex !important;align-items:center;gap:8px;}
+.info-row{display:flex;justify-content:flex-end;align-items:center;margin:-2px 0 8px;}
+.info-dot{flex:none;margin-left:auto;width:16px;height:16px;padding:0;border-radius:50%;border:1.3px solid var(--text-dim);background:transparent;color:var(--text-dim);font:700 10px/1 'Share Tech Mono',monospace;letter-spacing:0;text-transform:none;display:inline-flex;align-items:center;justify-content:center;cursor:help;user-select:none;-webkit-tap-highlight-color:transparent;transition:color .15s,border-color .15s;}
+.info-dot:hover,.info-dot.open{color:var(--accent);border-color:var(--accent);}
+.info-dot.warn{color:var(--red);border-color:var(--red);}
+#apexInfoPop{position:fixed;z-index:100000;max-width:340px;background:var(--bg2);border:1px solid var(--accent);padding:10px 12px;font-family:'Share Tech Mono',monospace;font-size:10px;line-height:1.6;letter-spacing:.3px;color:var(--text);box-shadow:0 6px 22px rgba(0,0,0,.5);text-transform:none;display:none;}
+#apexInfoPop.warn{border-color:var(--red);}
+#apexInfoPop p{margin:0;} #apexInfoPop p+p{margin-top:8px;padding-top:8px;border-top:1px solid var(--border);}
+#apexInfoPop p.warn{color:var(--red);}
 .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .mitem{display:flex;flex-direction:column;gap:4px;}
 .mitem.full{grid-column:span 2;}
@@ -546,7 +562,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
 
 <!-- ═══════════════ HEADER ═══════════════ -->
 <header>
-  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.7</span></div>
+  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.8</span></div>
   <div class="hdr-center" style="display:flex;gap:8px;align-items:center;">
 
     <button class="app-mode-btn active" id="amStd" onclick="setAppMode('std')">STANDARD</button>
@@ -969,9 +985,9 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
   <div class="modal" style="max-width:420px;padding:24px;">
     <div class="modal-hdr"><span>SESSION SPEICHERN</span><button class="modal-close" onclick="closeModal('exportModal')">✕</button></div>
     <div style="padding:16px 0 8px;">
-      <label class="mlabel" style="display:block;margin-bottom:6px;">DATEINAME</label>
+      <label class="mlabel info-head" style="display:block;margin-bottom:6px;">DATEINAME</label>
       <input type="text" id="exportFilenameInput" class="minput" style="width:100%;box-sizing:border-box;" value="">
-      <div style="color:var(--text-dim);font-size:8px;margin-top:4px;letter-spacing:1px;">.txt wird automatisch ergänzt</div>
+      <div class="info-text" style="color:var(--text-dim);font-size:8px;margin-top:4px;letter-spacing:1px;">.txt wird automatisch ergänzt</div>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
       <button class="btn" onclick="closeModal('exportModal')" style="background:var(--bg3);border:1px solid var(--border);">ABBRECHEN</button>
@@ -1044,7 +1060,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
       </div>
       <div class="msec">
         <div class="msec-title">ERWEITERTE KAMERASTEUERUNG (KAMERA-HARDWARE)</div>
-        <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
+        <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
           Direkter Zugriff auf die Kamera selbst (Belichtung, Fokus, Weißabgleich, Zoom, etc.) —
           sofern die Kamera und der Browser dies unterstützen (z.B. Logitech Brio 4K unter Chrome/Edge auf Windows).
           Anders als HELLIGKEIT/KONTRAST oben ist das kein Bildfilter, sondern steuert die Kamera direkt.
@@ -1197,7 +1213,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
     <div id="stShortcuts" class="mtab-content" style="display:none;">
       <div class="msec">
         <div class="msec-title">TASTATURKÜRZEL</div>
-        <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
+        <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
           Klicke auf "ÄNDERN" und drücke anschließend die gewünschte Taste. Shortcuts werden automatisch gespeichert und sind Teil des JSON-Exports.
         </div>
         <table class="data-table" id="shortcutsTable">
@@ -1214,7 +1230,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
         <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text);margin-bottom:6px;">
           Installierte Version: <span id="apexUpdVersion" style="color:var(--accent);">–</span>
         </div>
-        <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:10px;line-height:1.5;">
+        <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:10px;line-height:1.5;">
           Beim Start sucht die App automatisch nach Updates. Ein gefundenes Update wird im Hintergrund heruntergeladen (Hinweis unten rechts) und beim nächsten Neustart installiert.
         </div>
         <button class="btn-save" id="apexUpdCheckBtn" style="font-size:9px;padding:8px 14px;background:rgba(0,229,255,.07);color:var(--accent);border:1px solid rgba(0,229,255,.3);" onclick="apexCheckForUpdates()">🔄 NACH UPDATES SUCHEN</button>
@@ -1415,7 +1431,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
           <div class="mitem full"><label class="mlabel">ZEITSTRAFE BEI FRÜHSTART (Sekunden)</label>
             <input type="number" class="minput" id="penaltySec" value="10" min="0" max="120" step="1">
           </div>
-          <div class="mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">Die Strafe wird direkt auf Runde 1 addiert. Bei 0 nur akustischer Hinweis.</label></div>
+          <div class="info-text mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">Die Strafe wird direkt auf Runde 1 addiert. Bei 0 nur akustischer Hinweis.</label></div>
         </div>
       </div>
       <div class="msec">
@@ -1435,7 +1451,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
           <span class="toggle-label">Boxenstopps Ein / Aus (Taste P, nicht während eines laufenden Rennens)</span>
           <div class="toggle on" id="tgl-pitStopEnabled" onclick="togglePitStopEnabled()"></div>
         </div>
-        <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
+        <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
           Boxenstopp-Pflicht, Strafen und Mindeststandzeit sind jetzt in einem eigenen Popup zusammengefasst.
         </div>
         <button class="btn-save" style="font-size:9px;padding:8px 14px;background:rgba(255,214,0,.07);color:var(--yellow);border:1px solid rgba(255,214,0,.3);" onclick="openPitStopSettingsModal()">🔧 BOXENSTOPP-EINSTELLUNGEN ÖFFNEN (Shift + P)</button>
@@ -1453,7 +1469,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
             </div>
           </div>
           <div class="mitem full">
-            <label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
+            <label class="info-text mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
               Countdown läuft bevor die Startampel erscheint. Bei 0 startet die Ampel sofort.
             </label>
           </div>
@@ -1487,7 +1503,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
       <!-- ── MANUELLES SPEICHERN ── -->
       <div class="msec">
         <div class="msec-title">SPEICHERN</div>
-        <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:10px;line-height:1.7;">
+        <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:10px;line-height:1.7;">
           Dateiname eingeben und speichern. Die Datei wird ins Download-Verzeichnis gespeichert.
         </div>
         <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;">
@@ -1498,9 +1514,9 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
           <button class="btn-save" style="font-size:9px;padding:9px 14px;" onclick="apexSaveNow()">💾 SPEICHERN</button>
           <div id="saveFolderInfo" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);display:none;">📁 Ordner: <span id="saveFolderName" style="color:var(--green);">—</span></div>
           <button class="btn-save" style="font-size:9px;padding:9px 14px;background:var(--bg3);color:var(--red);border:1px solid rgba(255,23,68,.4);" onclick="loadAllData()">⚠ LADEN</button>
-          <div style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--red);margin:-2px 0 4px 2px;line-height:1.5;">Ersetzt Fahrer/Fahrzeuge/Strecken/Profilbilder SOFORT und OHNE Rückfrage durch den Inhalt der Datei. Kein Vergleich, keine Auswahl. Für ZUSAMMENFÜHREN mit Vergleich stattdessen den Button darunter nutzen.</div>
+          <div class="info-text info-warn" style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--red);margin:-2px 0 4px 2px;line-height:1.5;">Ersetzt Fahrer/Fahrzeuge/Strecken/Profilbilder SOFORT und OHNE Rückfrage durch den Inhalt der Datei. Kein Vergleich, keine Auswahl. Für ZUSAMMENFÜHREN mit Vergleich stattdessen den Button darunter nutzen.</div>
           <button class="btn-save" style="font-size:9px;padding:9px 14px;background:rgba(0,255,136,.07);color:var(--green);border:1px solid rgba(0,255,136,.35);" onclick="apexMergeFromFile()">⊕ ZUSAMMENFÜHREN</button>
-          <div style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--text-dim);margin:-2px 0 4px 2px;line-height:1.5;">Bei abweichenden Fahrern/Fahrzeugen/Strecken/Profilbildern wirst du gefragt, welche Version gelten soll. Nichts wird ungefragt überschrieben.</div>
+          <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--text-dim);margin:-2px 0 4px 2px;line-height:1.5;">Bei abweichenden Fahrern/Fahrzeugen/Strecken/Profilbildern wirst du gefragt, welche Version gelten soll. Nichts wird ungefragt überschrieben.</div>
           <input type="file" id="loadFileInput" accept=".json" style="display:none" onchange="onLoadFile(event)">
           <input type="file" id="mergeFileInput" accept=".json" style="display:none" onchange="onMergeFile(event)">
         </div>
@@ -1509,7 +1525,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
       <!-- ── AUTOSAVE ── -->
       <div class="msec">
         <div class="msec-title">AUTO-SAVE</div>
-        <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:10px;line-height:1.7;">
+        <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:10px;line-height:1.7;">
           Automatische Speicherpunkte im lokalen Speicher. Bis zu 10 Snapshots. Ältere werden automatisch überschrieben.
         </div>
         <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
@@ -1540,7 +1556,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
     <div id="dtSync" class="mtab-content" style="display:none;">
       <div class="msec">
         <div class="msec-title">LOKALE SYNCHRONISIERUNG (PC ↔ iPad, selbes WLAN)</div>
-        <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
+        <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">
           Aufzeichnungen, Profile, Fotos und Instant-Replay-Videos werden automatisch im Hintergrund abgeglichen, solange beide Geräte im selben WLAN sind — ohne Cloud.
         </div>
         <div id="localSyncPcInfo" style="display:none;">
@@ -1552,7 +1568,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
               </div>
             </div>
           </div>
-          <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-top:4px;">
+          <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-top:4px;">
             Auf dem iPad im Safari-Browser aufrufen, dann "Zum Home-Bildschirm" hinzufügen.
           </div>
           <div id="localSyncPcAltAddrs" style="display:none;font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-top:6px;line-height:1.6;"></div>
@@ -1567,7 +1583,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
               </div>
             </div>
           </div>
-          <div style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--text-dim);margin-top:4px;line-height:1.7;">
+          <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--text-dim);margin-top:4px;line-height:1.7;">
             Auf dem iPad in Safari (nicht als Homescreen-Icon) öffnen → "Profil installieren" antippen und bestätigen → danach:
             Einstellungen → Allgemein → VPN &amp; Geräteverwaltung → Profil installieren → nochmal bestätigen → danach:
             Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen → für "Apex Timer Pro" aktivieren.
@@ -1583,7 +1599,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
               </div>
             </div>
           </div>
-          <div style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--text-dim);margin-top:4px;">Nach Eingabe mit Enter oder "ÜBERNEHMEN" bestätigen — synchronisiert erst dann.</div>
+          <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:7px;color:var(--text-dim);margin-top:4px;">Nach Eingabe mit Enter oder "ÜBERNEHMEN" bestätigen — synchronisiert erst dann.</div>
           <div id="localSyncSuggestAddr" style="display:none;font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--yellow);background:rgba(255,214,0,.08);border:1px solid rgba(255,214,0,.3);padding:6px 8px;margin-top:6px;line-height:1.6;">
             Diese Seite läuft auf <span id="localSyncSuggestAddrValue" style="font-weight:bold;"></span> — als Sync-Adresse verwenden?
             <button class="tbl-btn" onclick="_localSyncUseDetectedAddr()" style="white-space:nowrap;margin-left:6px;">✓ VERWENDEN</button>
@@ -1612,7 +1628,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
   </div>
   <div class="modal-body">
     <div class="msec">
-      <p style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);line-height:1.8;">
+      <p class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);line-height:1.8;">
         Gehe oder fahre die Strecke einmal vollständig ab. Das iPad zeichnet per GPS deinen Weg auf
         und berechnet die Gesamtdistanz. Geeignet für Strecken von ca. 10m bis 4km.
         Genauigkeit: ±3–5m (abhängig von GPS-Empfang).
@@ -1657,7 +1673,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
 
   <!-- ── Tab: AUFBAUEN ──────────────────────────────────── -->
   <div id="cbPane-build" class="modal-body">
-    <p style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);line-height:1.8;margin-bottom:10px;">
+    <p class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);line-height:1.8;margin-bottom:10px;">
       Tippe die Schienen in der Reihenfolge an. Mit <b>⬡ STRECKE VERVOLLSTÄNDIGEN</b>
       wird eine Abschlussschiene automatisch berechnet. Mit <b>💾 SPEICHERN</b> wird die Strecke gespeichert.
     </p>
@@ -1848,7 +1864,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
     <button id="dtTab-saved" onclick="dtShowTab('saved')" style="flex:1;padding:10px 6px;background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-dim);font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:1px;cursor:pointer;">💾 GESPEICHERTE STRECKEN</button>
   </div>
   <div id="dtPane-draw" class="modal-body">
-    <p style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);line-height:1.8;margin-bottom:10px;">
+    <p class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);line-height:1.8;margin-bottom:10px;">
       Lade ein Kartenbild (JPG/PNG) hoch, passe es an und zeichne die Streckenlinie darüber.
       Die Länge wird anhand eines Maßstabs berechnet.
     </p>
@@ -1895,7 +1911,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
         <button id="dtDirBtn" class="btn-cancel" onclick="dtToggleDirection()" style="font-size:8px;padding:5px 9px;border-color:rgba(255,214,0,.3);color:var(--text-dim);">⇄ RICHTUNG UMKEHREN</button>
       </div>
       <!-- MASSTAB-Gruppe -->
-      <div style="font-family:'Share Tech Mono',monospace;font-size:7px;letter-spacing:2px;color:var(--text-dim);margin-bottom:4px;">MASSTAB — Linie ziehen, dann Distanz eingeben + Enter</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:7px;letter-spacing:2px;color:var(--text-dim);margin-bottom:4px;" class="info-head">MASSTAB<span class="info-text">Referenzlinie über eine bekannte Strecke ziehen, dann die echte Distanz eingeben und mit Enter bestätigen.</span></div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px;">
         <button id="dtScaleBtn" class="btn-cancel" onclick="dtSetScaleMode()" style="font-size:8px;padding:5px 9px;color:var(--yellow);">📏 REFERENZLINIE ZIEHEN</button>
         <button class="btn-cancel" onclick="dtClearScaleLine()" style="font-size:8px;padding:5px 9px;border-color:rgba(255,214,0,.3);color:var(--yellow);">✕ REFERENZLINIE LÖSCHEN</button>
@@ -1931,7 +1947,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
 
   <!-- Vector designer pane -->
   <div id="dtPane-vector" class="modal-body" style="display:none;">
-    <p style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);line-height:1.8;margin-bottom:10px;">
+    <p class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);line-height:1.8;margin-bottom:10px;">
       Punkte klicken zum Setzen, ersten Punkt erneut anklicken zum Schließen der Schleife. Bestehende Punkte per Ziehen verschieben,
       Doppelklick auf eine Strecke fügt einen neuen Punkt ein. Shift beim Setzen/Ziehen rastet auf 15°-Winkel ein.
     </p>
@@ -1955,7 +1971,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
         <label class="mlabel" style="margin:0;">SPANNUNG DIESES PUNKTS (leer = globaler Standard)</label>
         <input class="minput" type="number" min="0.1" max="3" step="0.1" id="vtPointTension" style="width:100px;" onchange="vtOnPointTensionChange()">
       </div>
-      <div style="font-family:'Share Tech Mono',monospace;font-size:7px;letter-spacing:2px;color:var(--text-dim);margin-bottom:4px;">SATELLITENKARTE (benötigt Internet)</div>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:7px;letter-spacing:2px;color:var(--text-dim);margin-bottom:4px;" class="info-head">SATELLITENKARTE<span class="info-text">Benötigt eine Internetverbindung.</span></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:4px;">
         <input class="minput" id="vtGeoSearchInput" placeholder="Adresse/Ort suchen…" style="flex:1;min-width:160px;" onkeydown="if(event.key==='Enter'){vtGeocodeSearch();event.preventDefault();}">
         <button class="tbl-btn" onclick="vtGeocodeSearch()" style="white-space:nowrap;">🔍 SUCHEN</button>
@@ -2369,6 +2385,52 @@ function _acEnsureRunning() {
 // letzten Interaktion vor einer Ampelsequenz/einem Countdown vorausgeht.
 document.addEventListener('click', _acEnsureRunning, true);
 document.addEventListener('touchstart', _acEnsureRunning, true);
+
+// ── Timer-Ziffern mit fester Breite ──
+// Die Timer-Schrift (Orbitron) hat unterschiedlich breite Ziffern und
+// unterstützt keine Tabellenziffern (font-variant-numeric: tabular-nums wirkt
+// nicht) — laufende Zeiten "zittern" dadurch hin und her. setTimerText()
+// setzt jede Ziffer in ein eigenes Feld (.tn) mit fester Breite = breiteste
+// Ziffer der jeweiligen Schrift (per Canvas gemessen, inkl. Buchstaben-
+// abstand). Trennzeichen (: .) bleiben normal. Schreibt nur bei geändertem Text.
+var _tnEmCache = {}, _tnCtx = null;
+function _tnDigitEm(cs) {
+  var key = cs.fontStyle + '|' + cs.fontWeight + '|' + cs.fontFamily;
+  var c = _tnEmCache[key], now = Date.now();
+  if (c && (c.final || now - c.at < 1500)) return c.em;
+  var font = cs.fontStyle + ' ' + cs.fontWeight + ' 100px ' + cs.fontFamily;
+  if (!_tnCtx) _tnCtx = document.createElement('canvas').getContext('2d');
+  _tnCtx.font = font;
+  var max = 0;
+  for (var d = 0; d < 10; d++) max = Math.max(max, _tnCtx.measureText(String(d)).width);
+  // Endgültig merken erst, wenn die Webschrift geladen ist (vorher wird die Ersatzschrift gemessen)
+  var loaded = true;
+  try { loaded = !document.fonts || document.fonts.check(font); } catch (e) {}
+  _tnEmCache[key] = { em: max / 100, at: now, final: loaded };
+  return max / 100;
+}
+function setTimerText(el, text) {
+  if (!el) return;
+  text = String(text);
+  if (el._tnText === text && el.textContent === text) return;
+  el._tnText = text;
+  var now = Date.now();
+  if (!el._tnStyleAt || now - el._tnStyleAt > 1000) {
+    el._tnStyleAt = now;
+    var cs = getComputedStyle(el);
+    var ls = parseFloat(cs.letterSpacing) || 0;
+    var w = 'calc(' + _tnDigitEm(cs).toFixed(3) + 'em + ' + ls + 'px)';
+    if (el._tnW !== w) { el._tnW = w; el.style.setProperty('--tnw', w); }
+  }
+  el.innerHTML = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\d/g, '<span class="tn">$&</span>');
+}
+// Nach dem Laden der Webschriften neu messen
+if (document.fonts && document.fonts.addEventListener) {
+  document.fonts.addEventListener('loadingdone', function(){
+    _tnEmCache = {};
+    document.querySelectorAll('[style*="--tnw"]').forEach(function(el){ el._tnStyleAt = 0; var t = el._tnText; el._tnText = null; if (t != null) setTimerText(el, t); });
+  });
+}
 
 function tone(type) {
   try {
@@ -3399,24 +3461,24 @@ function tick(p) {
 
 function updateTimedDisplay(p) {
   const s=ps[p];
-  const el=document.getElementById('timedRem'+p); if(el) el.textContent=fmtSess(s.sessRemMs||0);
+  const el=document.getElementById('timedRem'+p); if(el) setTimerText(el, fmtSess(s.sessRemMs||0));
   const cdEl=document.getElementById('timedCdown'); if(cdEl) {
-    cdEl.querySelector('.hud-val').textContent=fmtSess(s.sessRemMs||0);
+    setTimerText(cdEl.querySelector('.hud-val'), fmtSess(s.sessRemMs||0));
     if(s.timedExpired) cdEl.classList.add('warn');
   }
-  const remVS=document.getElementById('timedRemVS2'); if(remVS&&p===2) remVS.textContent=fmtSess(s.sessRemMs||0);
+  const remVS=document.getElementById('timedRemVS2'); if(remVS&&p===2) setTimerText(remVS, fmtSess(s.sessRemMs||0));
 }
 
 function updateSessDisplay(p) {
   const s=ps[p];
   const elV=document.getElementById('sessVal'+p);
-  if(elV) elV.textContent=fmtSess(s.sessRemMs);
+  if(elV) setTimerText(elV, fmtSess(s.sessRemMs));
   const elR=document.getElementById('sessRem'+p);
-  if(elR) elR.textContent=fmtSess(s.sessRemMs);
+  if(elR) setTimerText(elR, fmtSess(s.sessRemMs));
   // VS inline P2 display
   if(p===2 && appMode==='vs') {
     const elVS=document.getElementById('sessRemVS2');
-    if(elVS){ elVS.textContent=fmtSess(s.sessRemMs); elVS.style.display=sessMode==='training'?'inline':'none'; }
+    if(elVS){ setTimerText(elVS, fmtSess(s.sessRemMs)); elVS.style.display=sessMode==='training'?'inline':'none'; }
   }
 }
 
@@ -3661,11 +3723,11 @@ function renderHud(p) {
   els.lightL.className = _hudLightClass;
   els.lightR.className = _hudLightClass;
   els.runde.textContent = s.skipFirstDone ? s.laps.length+1 : 0;
-  els.lapMs.textContent = fmt(s.lapMs);
-  els.best.textContent = best!==null ? fmt(best) : '--:--';
-  els.total.textContent = fmt(totalWithPen);
+  setTimerText(els.lapMs, fmt(s.lapMs));
+  setTimerText(els.best, best!==null ? fmt(best) : '--:--');
+  setTimerText(els.total, fmt(totalWithPen));
 
-  if(s.penalty>0) { els.penBox.style.display=''; els.penVal.textContent = '+'+fmt(s.penalty); }
+  if(s.penalty>0) { els.penBox.style.display=''; setTimerText(els.penVal, '+'+fmt(s.penalty)); }
   else { els.penBox.style.display='none'; }
 
   // VS mode: show leader
@@ -3681,7 +3743,7 @@ function renderHud(p) {
     else if(t2<t1) leaderTxt='⚑ P2 FÜHRT ('+fmt(t1-t2)+')';
     else leaderTxt='GLEICHSTAND';
     els.leadBox.style.display = leaderTxt ? '' : 'none';
-    els.leadVal.textContent = leaderTxt;
+    setTimerText(els.leadVal, leaderTxt);
   } else {
     els.leadBox.style.display = 'none';
   }
@@ -3722,7 +3784,7 @@ function _updateStartTimeDisplay(p) {
   var s = ps[p];
   var ms = s ? s.startTimeMs : null;
   var hasStartTime = ms!=null && (sessMode==='race'||sessMode==='timed');
-  if(hasStartTime) valEl.textContent = fmtStartTime(ms);
+  if(hasStartTime) setTimerText(valEl, fmtStartTime(ms));
   el.style.display = hasStartTime ? 'flex' : 'none';
   _renderPitStopSidebarList(p);
 }
@@ -4095,12 +4157,12 @@ function _runStartDelay(sec, cb) {
   var cdEl=document.getElementById('startDelayCountdown');
   var valEl=document.getElementById('startDelayVal');
   if(cdEl) cdEl.style.display='block';
-  if(valEl) valEl.textContent=remaining;
+  if(valEl) setTimerText(valEl, remaining);
   var _totalDelay=sec; // remember for fade threshold
   _updateDelayHud(remaining, _totalDelay);
   function tick() {
     remaining--;
-    if(valEl) valEl.textContent=remaining;
+    if(valEl) setTimerText(valEl, remaining);
     var stEl=document.getElementById('stext');
     if(stEl) stEl.textContent='START IN '+remaining+'s...';
     _updateDelayHud(remaining, _totalDelay);
@@ -4136,7 +4198,7 @@ function _updateDelayHud(remaining, totalDelay) {
       if(valEl) {
         var mm = Math.floor(remaining/60);
         var ss = remaining % 60;
-        valEl.textContent = (mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss;
+        setTimerText(valEl, (mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss);
       }
     }
   });
@@ -5652,7 +5714,7 @@ function _renderPitStopTimer(p) {
   if(!wrap || !val) return;
   if(st.active || st.ms>0) {
     wrap.style.display = 'block';
-    val.textContent = fmtStartTime(st.ms);
+    setTimerText(val, fmtStartTime(st.ms));
     wrap.classList.toggle('active', st.active);
   } else {
     wrap.style.display = 'none';
@@ -5756,7 +5818,7 @@ function _pitStopReset(p) {
   var st = pitStop[key];
   st.active = false; st.startTs = null; st.ms = 0;
   cancelAnimationFrame(st.rafId);
-  var s = ps[p]; if(s) { s.pitStopMs = null; s.pitStopCount = 0; s.pitStops = []; s.pitStopWindowMissed = []; s._pitWindowWasOpen = false; }
+  var s = ps[p]; if(s) { s.pitStopMs = null; s.pitStopCount = 0; s.pitStops = []; s.pitStopWindowMissed = []; s._pitWindowWasOpen = false; s._pitWinInside = null; }
   var btn = document.getElementById('pitBtn'+p); if(btn) btn.classList.remove('active');
   _renderPitStopTimer(p);
   _updateStartTimeDisplay(p);
@@ -6003,7 +6065,7 @@ function _updatePitStopWindowLabels(p) {
     wrap.style.display = 'none';
     _pitWindowLabelEls[p] = null;
     if(btn) btn.classList.remove('window-open');
-    if(ps[p]) ps[p]._pitWindowWasOpen = false;
+    if(ps[p]) { ps[p]._pitWindowWasOpen = false; ps[p]._pitWinInside = null; }
     return;
   }
   var s = ps[p];
@@ -6049,13 +6111,27 @@ function _updatePitStopWindowLabels(p) {
   // auslösen, obwohl gar keine Session läuft.
   if(s.running) {
     if(anyOpen && !s._pitWindowWasOpen) {
-      if(cfg.sndPitWindowOpen) _playPitWindowOpenTone();
-      if(cfg.ttsPitWindow) ttsSpeak('Boxenstoppfenster geöffnet.');
-    } else if(!anyOpen && s._pitWindowWasOpen) {
-      // Geschlossen = Fenster abgelaufen ODER durch einen Boxenstopp erfüllt
-      if(cfg.ttsPitWindow) ttsSpeak('Boxenstoppfenster geschlossen.');
+      // Ansage erst NACH dem Fenster-Ton (der selbst hinter einem laufenden Runden-/Bestzeit-Ton wartet)
+      _playPitWindowOpenTone(cfg.ttsPitWindow ? function(){ ttsSpeak('Boxenstoppfenster geöffnet.'); } : null);
     }
     s._pitWindowWasOpen = anyOpen;
+
+    // "Geschlossen" NUR, wenn ein Fenster tatsächlich abgelaufen ist (Fortschritt
+    // hat sein Ende überschritten) — NICHT schon, wenn der Boxenstopp darin
+    // geleistet wurde. Dafür wird pro Fenster gemerkt, ob der Fortschritt
+    // zuletzt innerhalb lag; der Wechsel innen → dahinter ist das Schließen.
+    var inside = windows.map(function(w){ return progress >= w.start && progress <= w.end; });
+    var prevInside = s._pitWinInside;
+    if(prevInside && prevInside.length === windows.length) {
+      var closedNow = windows.some(function(w, i){ return prevInside[i] && !inside[i] && progress > w.end; });
+      if(closedNow && cfg.ttsPitWindow) {
+        // Im Rundenrennen schließt das Fenster genau bei einer Linienüberfahrt —
+        // Ansage erst nach dem Runden-/Bestzeit-Ton.
+        var waitClose = Math.max(0, _lapBestToneEndAt - Date.now());
+        setTimeout(function(){ ttsSpeak('Boxenstoppfenster geschlossen.'); }, waitClose);
+      }
+    }
+    s._pitWinInside = inside;
   }
 }
 
@@ -6063,10 +6139,16 @@ function _updatePitStopWindowLabels(p) {
 // laufenden Überfahrt- ('lap') oder Bestzeit-Ton ('best') ein, statt ihn zu
 // überlagern (im Rundenrennen öffnet sich ein Fenster ja genau in dem
 // Moment, in dem auch die neue Runde gewertet wird — siehe _lapBestToneEndAt).
-function _playPitWindowOpenTone() {
-  var wait = _lapBestToneEndAt - Date.now();
-  if(wait > 0) setTimeout(function(){ tone('pitWindowOpen'); }, wait);
-  else tone('pitWindowOpen');
+// onDone (optional): wird aufgerufen, sobald der Fenster-Ton fertig gespielt
+// ist (bzw. sofort nach dem Runden-/Bestzeit-Ton, falls der Fenster-Ton in
+// den Einstellungen ausgeschaltet ist) — für die Sprachansage danach.
+var PIT_WINDOW_TONE_MS = 590 + 150; // Dauer des 'pitWindowOpen'-Tons (siehe tone()) + kurze Pause
+function _playPitWindowOpenTone(onDone) {
+  var wait = Math.max(0, _lapBestToneEndAt - Date.now());
+  setTimeout(function(){
+    if(cfg.sndPitWindowOpen) tone('pitWindowOpen');
+    if(onDone) setTimeout(onDone, cfg.sndPitWindowOpen ? PIT_WINDOW_TONE_MS : 0);
+  }, wait);
 }
 
 // Skaliert die Schrift der Boxenstoppfenster-Labels mit der Buttongröße:
@@ -7013,7 +7095,7 @@ function trackEditSave() {
   if(idx >= 0 && db.tracks[idx]) {
     db.tracks[idx] = Object.assign({}, db.tracks[idx], entry);
   } else {
-    db.tracks.push(entry);
+    db.tracks.push(entry); _apexTrackToTop(entry.name);
   }
   // Wenn Name geändert: in Carrera- und Draw-Layouts synchronisieren
   if(oldName && oldName !== entry.name) {
@@ -7834,6 +7916,7 @@ function addTrack(){
     length:document.getElementById('trLength').value,type:type,
     lane: (type==='Carrerabahn' && laneSel) ? laneSel.value : undefined,
     notes:document.getElementById('trNotes').value, updatedAt: Date.now()});
+  _apexTrackToTop(n);
   ['trName','trLocation','trLength','trNotes'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('trType').value='Rundkurs';
   onTrackTypeChange();
@@ -9300,13 +9383,13 @@ function exportData(p) {
   var suggestedName=parts.join(' - ')+'.txt';
   // Filename dialog
   var NL='\n', SEP='='.repeat(54);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.7 - RUNDENZEITEN'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.8 - RUNDENZEITEN'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   STANDARD / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
   if(meta.name) txt+='  Session: '+meta.name+NL;
   if(meta.weather) txt+='  Wetter:  '+meta.weather+NL;
-  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.7'+NL+SEP+NL;
+  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.8'+NL+SEP+NL;
   _exportPendingData={type:'single',txt:txt,suggestedName:suggestedName};
   _openExportModal(suggestedName);
 }
@@ -9331,7 +9414,7 @@ function exportVS() {
     else winner='GLEICHSTAND';
   }
   var NL='\n', SEP='='.repeat(colW*2+5);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.7 - VS ERGEBNISSE'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.8 - VS ERGEBNISSE'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   VS / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
@@ -9344,7 +9427,7 @@ function exportVS() {
     var c2=l2&&i2<l2.length?l2[i2]:'';
     txt+=c1+' | '+c2+NL;
   }
-  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.7'+NL+SEP+NL;
+  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.8'+NL+SEP+NL;
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
   var _s1=ps[1],_s2=ps[2]; var _t1=_s1.totalMs+_s1.penalty,_t2=_s2.totalMs+_s2.penalty; var _l1=_s1.laps.length,_l2=_s2.laps.length;
@@ -10296,12 +10379,12 @@ function onTimedTimeChange(p){
   var mm=mEl?parseInt(mEl.value)||0:0;
   var ss=sEl?parseInt(sEl.value)||0:0;
   var ms=(h*3600+mm*60+ss)*1000||10*60000;
-  var el=document.getElementById('timedRem'+src); if(el) el.textContent=fmtSess(ms);
+  var el=document.getElementById('timedRem'+src); if(el) setTimerText(el, fmtSess(ms));
 }
 function onSessTimeChange(p){
   const ms=getSessDur(p);
-  document.getElementById('sessRem'+p).textContent=fmtSess(ms);
-  if(appMode==='vs' && p===1) { document.getElementById('sessRem2').textContent=fmtSess(ms); }
+  setTimerText(document.getElementById('sessRem'+p), fmtSess(ms));
+  if(appMode==='vs' && p===1) { setTimerText(document.getElementById('sessRem2'), fmtSess(ms)); }
 }
 
 
@@ -12135,7 +12218,7 @@ function carreraApplyToLength() {
           length: innerM, innerLen: innerM, outerLen: outerM, updatedAt: Date.now()
         });
       } else {
-        db.tracks.push(entry);
+        db.tracks.push(entry); _apexTrackToTop(entry.name);
       }
       if(typeof saveToLS==='function') saveToLS();
       if(typeof renderTables==='function') renderTables();
@@ -12780,7 +12863,7 @@ function dtSaveAsTrack() {
         direction: _dt.detectedDirection || 'cw',
         notes: 'Aus Strecke zeichnen', updatedAt: Date.now()
       };
-      if(existing >= 0) db.tracks[existing] = entry; else db.tracks.push(entry);
+      if(existing >= 0) db.tracks[existing] = entry; else { db.tracks.push(entry); _apexTrackToTop(entry.name); }
       if(typeof saveToLS==='function') saveToLS();
       if(typeof renderTables==='function') renderTables();
     }
@@ -13896,7 +13979,7 @@ function vtSaveAsTrack() {
     if(typeof db !== 'undefined') {
       var existingIdx = db.tracks.findIndex(function(t){ return t.name===name && t.type==='Rundkurs'; });
       var entry = { name:name, location:'', length:stats.totalLengthM.toFixed(2), type:'Rundkurs', direction:direction, notes:'Aus Vektor-Editor', updatedAt: Date.now() };
-      if(existingIdx>=0) db.tracks[existingIdx]=entry; else db.tracks.push(entry);
+      if(existingIdx>=0) db.tracks[existingIdx]=entry; else { db.tracks.push(entry); _apexTrackToTop(entry.name); }
       if(typeof saveToLS==='function') saveToLS();
       if(typeof renderTables==='function') renderTables();
     }
@@ -14185,7 +14268,7 @@ function carreraSaveLayout() {
       if(existing >= 0) {
         db.tracks[existing] = trackEntry;
       } else {
-        db.tracks.push(trackEntry);
+        db.tracks.push(trackEntry); _apexTrackToTop(trackEntry.name);
       }
       if(typeof saveToLS === 'function') saveToLS();
       if(typeof renderTables === 'function') renderTables();
@@ -15710,10 +15793,15 @@ function _apexSortArr(arr, key) {
 
 // ── Strecken-Reihenfolge (manuell per Drag & Drop, siehe _apexMakeReorderable) ──
 // db.trackOrder hält eine Liste von Streckennamen in der gewünschten Anzeige-
-// Reihenfolge; Namen, die dort nicht vorkommen (z.B. neu angelegte Strecken),
-// werden stabil ans Ende sortiert. Wird sowohl von der Streckentabelle
+// Reihenfolge; neu angelegte Strecken werden per _apexTrackToTop() vorne
+// eingetragen (zuletzt angelegte steht immer oben), Namen, die dort nicht
+// vorkommen (Altbestand), werden stabil ans Ende sortiert. Wird sowohl von der Streckentabelle
 // (Reiter "Strecken") als auch von der Streckenliste im Aufzeichnungen-Dialog
 // genutzt, sodass beide Listen dieselbe Reihenfolge teilen.
+function _apexTrackToTop(name) {
+  if (!name) return;
+  db.trackOrder = [name].concat((db.trackOrder || []).filter(function(n){ return n !== name; }));
+}
 function _apexOrderedTrackNames(names) {
   var order = db.trackOrder || [];
   var rank = {};
@@ -16089,6 +16177,7 @@ function _apexCastDocHtml(initialTheme) {
   '.siglight.red{background:radial-gradient(circle at 35% 35%,#ff5555,#cc0000);border-color:#881111;box-shadow:0 0 12px rgba(255,0,0,.9);}' +
   '.row{display:flex;justify-content:space-between;gap:28px;font-size:15px;letter-spacing:2px;color:var(--text-dim);margin-top:10px;}' +
   '.big{font-family:Orbitron,monospace;font-size:76px;font-weight:900;color:var(--text);line-height:1;margin:8px 0;}' +
+  '.tn{display:inline-block;width:var(--tnw,.8em);text-align:center;}' +
   '.best{color:var(--green);} .lap{color:var(--text);}' +
   '.countdown-row{margin-top:12px;padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);}' +
   '.countdown-lbl{font-size:11px;letter-spacing:3px;color:var(--text-dim);}' +
@@ -16138,6 +16227,10 @@ function _apexCastDocHtml(initialTheme) {
     'var base = h>0 ? (h+":"+String(m).padStart(2,"0")+":"+ss) : m>0 ? (m+":"+ss) : ss;' +
     'return base+"."+String(f).padStart(3,"0");' +
   '}' +
+  /* Feste Ziffernbreite für laufende Zeiten (siehe setTimerText im Hauptfenster) */
+  'function tn(str){ return String(str).replace(/\\d/g, function(d){ return "<span class=\\"tn\\">"+d+"</span>"; }); }' +
+  'function measureTn(){ try{ var c=document.createElement("canvas").getContext("2d"); c.font="900 100px Orbitron, monospace"; var m=0; for(var i=0;i<10;i++) m=Math.max(m,c.measureText(String(i)).width); document.documentElement.style.setProperty("--tnw",(m/100).toFixed(3)+"em"); }catch(e){} }' +
+  'measureTn(); if(document.fonts){ document.fonts.ready.then(measureTn); document.fonts.addEventListener && document.fonts.addEventListener("loadingdone", measureTn); }' +
   'function fmtSess(ms){' +
     'if(ms==null) return "--:--";' +
     'if(ms<0) ms=0;' +
@@ -16181,12 +16274,12 @@ function _apexCastDocHtml(initialTheme) {
       'var warn = p.sessRemMs <= 5000;' +
       'cdHtml = "<div class=\\"countdown-row\\">" +' +
         '"<div class=\\"countdown-lbl\\">VERBLEIBENDE ZEIT</div>" +' +
-        '"<div class=\\"countdown-val"+(warn?" warn":"")+"\\">"+fmtSess(p.sessRemMs)+"</div>" +' +
+        '"<div class=\\"countdown-val"+(warn?" warn":"")+"\\">"+tn(fmtSess(p.sessRemMs))+"</div>" +' +
       '"</div>";' +
     '}' +
     'return "<div class=\\"board "+cls+(p.running?"":" offline")+"\\">" +' +
       '"<div class=\\"nameRow\\"><div class=\\"siglight "+sigCls+"\\"></div><div class=\\"name\\">"+p.name+"</div></div>" +' +
-      '"<div class=\\"big lap\\">"+fmt(p.lapMs)+"</div>" +' +
+      '"<div class=\\"big lap\\">"+tn(fmt(p.lapMs))+"</div>" +' +
       '"<div class=\\"row\\"><span>BESTZEIT</span><span class=\\"best\\">"+fmt(p.bestMs)+"</span></div>" +' +
       '"<div class=\\"row\\"><span>GESAMT</span><span>"+fmt(p.totalMs)+"</span></div>" +' +
       'cdHtml +' +
@@ -16773,6 +16866,87 @@ document.addEventListener('visibilitychange', function(){
 setTimeout(_localSyncTick, 2000); // kurz nach dem Start einmal sofort versuchen
 _localSyncRenderSettingsUI();
 
+// ── Info-Punkte aufbauen (siehe CSS .info-dot) ─────────────────────────
+// Jeder Erklärtext (.info-text) wird ausgeblendet und an einen Info-Punkt
+// gehängt: an der Überschrift seines Abschnitts (.msec-title), an einer
+// ausdrücklich markierten Überschrift (.info-head, vorheriges Geschwister-
+// oder Elternelement) oder — ohne Überschrift — an einer eigenen
+// rechtsbündigen Info-Zeile. Mehrere Texte desselben Abschnitts landen
+// gemeinsam im Tooltip EINES Punkts. Öffnet beim Überfahren (Maus) und
+// beim Antippen (iPad), schließt beim Verlassen, Tippen daneben oder Esc.
+function _apexInitInfoDots() {
+  document.querySelectorAll('.info-text').forEach(function(el){
+    if (el._infoDone) return; el._infoDone = true;
+    var host = null;
+    if (el.parentElement && el.parentElement.classList.contains('info-head')) host = el.parentElement;
+    else if (el.previousElementSibling && el.previousElementSibling.classList.contains('info-head')) host = el.previousElementSibling;
+    else {
+      var sec = el.closest('.msec');
+      if (sec) host = Array.prototype.find.call(sec.children, function(c){ return c.classList.contains('msec-title'); }) || null;
+      // Erklärung unter einem Eingabefeld → Punkt an dessen Beschriftung
+      var item = el.closest('.mitem');
+      if (item) { var lb = Array.prototype.find.call(item.querySelectorAll('.mlabel'), function(c){ return c !== el && !c.classList.contains('info-text'); }); if (lb) host = lb; }
+    }
+    if (!host) {
+      // eigene Info-Zeile; direkt aufeinanderfolgende Texte teilen sich eine
+      var prev = el.previousElementSibling;
+      if (prev && prev.classList.contains('info-row')) host = prev;
+      else { host = document.createElement('div'); host.className = 'info-row'; el.parentNode.insertBefore(host, el); }
+    }
+    var dot = host.querySelector(':scope > .info-dot');
+    if (!dot) {
+      dot = document.createElement('button');
+      dot.type = 'button'; dot.className = 'info-dot'; dot.textContent = 'i';
+      dot.setAttribute('aria-label', 'Info'); dot._infoParts = [];
+      host.classList.add('has-info');
+      host.appendChild(dot);
+      _apexWireInfoDot(dot);
+    }
+    var warn = el.classList.contains('info-warn');
+    dot._infoParts.push({ html: el.innerHTML.trim(), warn: warn });
+    if (warn) dot.classList.add('warn');
+    // Leere Rasterzelle (.mitem) mit ausblenden, damit keine Lücke bleibt
+    var cell = el.parentElement;
+    if (cell && cell.classList.contains('mitem') && Array.prototype.every.call(cell.children, function(c){ return c.classList.contains('info-text'); })) cell.style.display = 'none';
+  });
+}
+var _apexInfoPop = null, _apexInfoOpenDot = null, _apexInfoPinned = false;
+function _apexInfoShow(dot) {
+  if (!_apexInfoPop) { _apexInfoPop = document.createElement('div'); _apexInfoPop.id = 'apexInfoPop'; document.body.appendChild(_apexInfoPop); }
+  if (_apexInfoOpenDot && _apexInfoOpenDot !== dot) _apexInfoOpenDot.classList.remove('open');
+  _apexInfoOpenDot = dot; dot.classList.add('open');
+  var pop = _apexInfoPop;
+  pop.innerHTML = dot._infoParts.map(function(pt){ return '<p' + (pt.warn ? ' class="warn"' : '') + '>' + pt.html + '</p>'; }).join('');
+  pop.classList.toggle('warn', dot.classList.contains('warn'));
+  pop.style.display = 'block'; pop.style.left = '0px'; pop.style.top = '0px';
+  var r = dot.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight, m = 8;
+  var left = Math.min(window.innerWidth - pw - m, Math.max(m, r.right - pw)); // rechtsbündig unter dem Punkt
+  var top = r.bottom + 6;
+  if (top + ph > window.innerHeight - m) top = Math.max(m, r.top - ph - 6); // kein Platz unten → darüber
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+function _apexInfoHide() {
+  if (_apexInfoPop) _apexInfoPop.style.display = 'none';
+  if (_apexInfoOpenDot) _apexInfoOpenDot.classList.remove('open');
+  _apexInfoOpenDot = null; _apexInfoPinned = false;
+}
+function _apexWireInfoDot(dot) {
+  dot.addEventListener('mouseenter', function(){ if (!_apexInfoPinned) _apexInfoShow(dot); });
+  dot.addEventListener('mouseleave', function(){ if (!_apexInfoPinned) _apexInfoHide(); });
+  dot.addEventListener('click', function(e){
+    e.preventDefault(); e.stopPropagation();
+    if (_apexInfoPinned && _apexInfoOpenDot === dot) { _apexInfoHide(); return; }
+    _apexInfoShow(dot); _apexInfoPinned = true;
+  });
+}
+document.addEventListener('click', function(e){ if (_apexInfoOpenDot && !(_apexInfoPop && _apexInfoPop.contains(e.target))) _apexInfoHide(); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && _apexInfoOpenDot) _apexInfoHide(); });
+window.addEventListener('resize', _apexInfoHide);
+document.addEventListener('scroll', function(){ if (_apexInfoOpenDot) _apexInfoHide(); }, true);
+_apexInitInfoDots();
+// Abschnitte, die erst nach diesem Skript im HTML stehen (Avatar, Boxenstopp-Einstellungen), nachziehen
+document.addEventListener("DOMContentLoaded", _apexInitInfoDots);
+
 renderTables();
 setSessionMode('training');
 _restoreSessionMetaUI();
@@ -16945,7 +17119,7 @@ apexAutoSaveInit(); // AutoSave + Folder UI initialisieren
     </div>
     <!-- AVATAR pane -->
     <div id="dePane-avatar" class="modal-body" style="display:none;">
-      <div style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:10px;">Avatar auswählen — ersetzt das aktuelle Profilbild.</div>
+      <div class="info-text" style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text-dim);margin-bottom:10px;">Avatar auswählen — ersetzt das aktuelle Profilbild.</div>
       <div id="deAvatarGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;"></div>
       <div style="display:flex;gap:8px;margin-top:12px;">
         <button class="btn-save" style="flex:1;" onclick="driverEditSave()">✓ SPEICHERN</button>
@@ -17126,7 +17300,7 @@ apexAutoSaveInit(); // AutoSave + Folder UI initialisieren
           <div class="mitem full"><label class="mlabel">ANZAHL PFLICHT-BOXENSTOPPS</label>
             <input type="number" class="minput" id="pitStopRequiredCount" value="1" min="1" max="20" step="1" oninput="onPitStopRequiredCountChange()">
           </div>
-          <div class="mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
+          <div class="info-text mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
             Solange die Pflicht aktiv ist, zeigt der Boxenstopp-Touchbutton zusätzlich zur Beschriftung "BOX" die Anzahl noch ausstehender Boxenstopps als eigene Zeile. Bei 0 wird der Button grün.
           </label></div>
         </div>
@@ -17142,7 +17316,7 @@ apexAutoSaveInit(); // AutoSave + Folder UI initialisieren
           <div class="mgrid" id="pitStopWindowsLapsWrap"></div>
           <label class="mlabel" style="display:block;margin:12px 0 6px;">ZEITRENNEN — FENSTER JE PFLICHT-BOXENSTOPP (MINUTE VON/BIS)</label>
           <div class="mgrid" id="pitStopWindowsMinWrap"></div>
-          <label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);margin-top:8px;">
+          <label class="info-text mlabel" style="line-height:1.7;display:block;color:var(--text-dim);margin-top:8px;">
             Wirkt nur, solange die Boxenstopp-Pflicht oben aktiv ist. Jeder Pflicht-Boxenstopp bekommt sein eigenes Fenster; fehlt in einem Fenster ein Boxenstopp, greift die eingestellte Strafe — auch wenn in einem anderen Fenster mehrfach angehalten wurde. Wird während der Session als "Fenster X-Y" unterhalb des Boxenstopp-Buttons angezeigt.
           </label>
         </div>
@@ -17162,7 +17336,7 @@ apexAutoSaveInit(); // AutoSave + Folder UI initialisieren
           <div class="mitem full" id="pitStopPenaltyLapsWrap" style="display:none;"><label class="mlabel">ANZAHL STRAFRUNDEN</label>
             <input type="number" class="minput" id="pitStopPenaltyLapsInput" value="1" min="1" max="10" step="1" oninput="onPitStopPenaltyValueChange()">
           </div>
-          <div class="mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
+          <div class="info-text mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
             Rundenrennen + Strafrunden: die zu fahrende Rundenzahl erhöht sich um die eingestellte Anzahl. Erst wenn alle Fahrer ihre (ggf. erhöhte) Zielrundenzahl erreicht haben, entscheidet bei Gleichstand die Gesamtzeit über Sieg/Niederlage.<br>
             Zeitrennen + Strafrunden: zieht die eingestellte Anzahl von den gefahrenen Runden ab.<br>
             Strafzeit wirkt in beiden Modi auf die Gesamtzeit.<br>
@@ -17193,20 +17367,20 @@ apexAutoSaveInit(); // AutoSave + Folder UI initialisieren
                 <input type="number" class="minput" id="pitStopMinTimeRandomMax" value="6" min="0" max="120" step="1" oninput="onPitStopMinTimeRandomValueChange()">
               </div>
             </div>
-            <label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);margin-top:4px;">
+            <label class="info-text mlabel" style="line-height:1.7;display:block;color:var(--text-dim);margin-top:4px;">
               Bei jedem Boxenstopp wird neu eine Mindeststandzeit zwischen Min und Max gewürfelt.
             </label>
           </div>
           <div class="mitem full"><label class="mlabel">"1st GEAR"-VORWARNUNG (Sekunden vor Ablauf)</label>
             <input type="number" class="minput" id="pitStopGearWarnSec" value="2" min="0" max="60" step="1" oninput="onPitStopMinTimeValueChange()">
           </div>
-          <div class="mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
+          <div class="info-text mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
             So viele Sekunden vor Ablauf der Mindeststandzeit dreht sich das Lollipop-Schild einmal auf "1st GEAR", bevor es bei Ablauf endgültig auf "GO" dreht. 0 deaktiviert diese Vorwarnstufe.
           </label></div>
           <div class="mitem full"><label class="mlabel">ANZEIGE STEHEN LASSEN (Sekunden)</label>
             <input type="number" class="minput" id="pitStopMinTimeHoldSec" value="3" min="0" max="30" step="1" oninput="onPitStopMinTimeValueChange()">
           </div>
-          <div class="mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
+          <div class="info-text mitem full"><label class="mlabel" style="line-height:1.7;display:block;color:var(--text-dim);">
             Zeigt während eines Boxenstopps einen zusätzlichen Timer (Sekunden:Millisekunden) — grün bis zur eingestellten Mindeststandzeit, danach gelb. Läuft synchron zum Boxenstopp-Timer. Nach Ende des Boxenstopps bleibt die erreichte Zeit für die eingestellte Dauer stehen und blendet danach aus.
           </label></div>
         </div>
