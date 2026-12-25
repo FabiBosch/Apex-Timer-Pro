@@ -20,7 +20,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Apex Timer Pro V1.3.5 (build 20261204-2000)</title>
+<title>Apex Timer Pro V1.3.6 (build 20261225-1200)</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Rajdhani:wght@300;400;600;700&display=swap');
 :root{
@@ -134,6 +134,9 @@ canvas.hc{display:none;}
    fürs iPad wichtig, wo die Tastatur-Kurzwahl (Taste M) nicht griffbereit ist. */
 .dz-fader-toggle-handle{position:absolute;top:-46px;left:calc(50% + 48px);transform:translate(-50%,-50%);width:28px;height:28px;background:var(--bg3);border:2px solid var(--border);border-radius:50%;cursor:pointer;touch-action:none;z-index:9;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;user-select:none;color:var(--text-dim);}
 .dz-fader-toggle-handle.active{background:var(--accent);border-color:#fff;color:#000;}
+/* Speichern-Griff: rechts neben dem Fader-Toggle, speichert das Messfenster in der aktiven Strecke */
+.dz-save-handle{position:absolute;top:-46px;left:calc(50% + 96px);transform:translate(-50%,-50%);width:28px;height:28px;background:var(--bg3);border:2px solid var(--border);border-radius:50%;cursor:pointer;touch-action:none;z-index:9;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;user-select:none;color:var(--text-dim);}
+.dz-save-handle.saved{background:var(--green);border-color:#fff;color:#000;}
 .dz-lbl{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:1px;white-space:nowrap;padding:1px 5px;background:rgba(8,12,16,.9);}
 .dz-lbl.c1{color:var(--p1);}
 .dz-lbl.c2{color:var(--p2);}
@@ -543,7 +546,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
 
 <!-- ═══════════════ HEADER ═══════════════ -->
 <header>
-  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.5</span></div>
+  <div class="logo">APEX TIMER <span>PRO</span> <span style="font-size:9px;opacity:.5;letter-spacing:1px">V1.3.6</span></div>
   <div class="hdr-center" style="display:flex;gap:8px;align-items:center;">
 
     <button class="app-mode-btn active" id="amStd" onclick="setAppMode('std')">STANDARD</button>
@@ -630,6 +633,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
       <div class="dz-rotate-handle" data-dz="1" title="Ziehen zum Drehen · Doppelklick = zurücksetzen"></div>
       <div class="dz-lock-handle" data-dz="1" title="Messfenster sperren/entsperren">🔓</div>
       <div class="dz-fader-toggle-handle" data-dz="1" title="Empfindlichkeits-Fader ein-/ausblenden">🎚</div>
+      <div class="dz-save-handle" data-dz="1" title="Messfenster in der aktiven Strecke speichern">💾</div>
       <button class="dz-dir" id="dirBtn1" onclick="toggleDir(1)"><span class="dz-dir-arrow">↔</span> BEIDE</button>
     </div>
 
@@ -1132,6 +1136,7 @@ body.drag-reorder-noselect,body.drag-reorder-noselect *{user-select:none !import
         <div class="toggle-row"><span class="toggle-label">Startzeit in Zusammenfassung erwähnen</span><div class="toggle" id="tgl-ttsStartTime" onclick="tgl('ttsStartTime')"></div></div>
         <div class="toggle-row"><span class="toggle-label">Ø-Geschwindigkeit (gesamt) in Zusammenfassung erwähnen</span><div class="toggle" id="tgl-ttsAvgSpeed" onclick="tgl('ttsAvgSpeed')"></div></div>
         <div class="toggle-row"><span class="toggle-label">Boxenstopp-Standzeit ansagen</span><div class="toggle on" id="tgl-ttsPitStop" onclick="tgl('ttsPitStop')"></div></div>
+        <div class="toggle-row"><span class="toggle-label">Boxenstoppfenster geöffnet/geschlossen ansagen</span><div class="toggle on" id="tgl-ttsPitWindow" onclick="tgl('ttsPitWindow')"></div></div>
         <div class="toggle-row"><span class="toggle-label">Strafen in Zusammenfassung erwähnen</span><div class="toggle on" id="tgl-ttsPenalty" onclick="tgl('ttsPenalty')"></div></div>
         <div class="mgrid" style="margin-top:10px;">
           <div class="mitem full"><label class="mlabel">ZEITABLAUF-WARNUNG BEI NOCH VERBLEIBENDER ZEIT</label>
@@ -2148,6 +2153,7 @@ const cfg = {
   instantReplay:true,
   ttsEnabled:true, ttsLap:false, ttsBest:false, ttsCountdown:false, ttsTimeWarnings:false, ttsSummary:true,
   ttsPenalty:true, ttsLastLap:false, ttsStartTime:false, ttsAvgSpeed:false, ttsPitStop:true,
+  ttsPitWindow:true, // Sprachansage "Boxenstoppfenster geöffnet/geschlossen."
   ttsVoiceURI:'', ttsRate:1, ttsWarnMs:30000, ttsSummaryDelayMs:5000,
   // Boxenstopp-Funktion global ein/aus (Rennoptionen bzw. Taste P). Aus:
   // Buttons in Rennen/Zeitrennen ausgeblendet, keine Pflicht/Strafen/Fenster.
@@ -2606,6 +2612,22 @@ function _ttsFmtRemaining(ms) {
   return mPart + ' und ' + s + (s===1 ? ' Sekunde' : ' Sekunden');
 }
 
+// Durchschnittliche Rundenzeit OHNE Boxenstopp-Runden: Runden, in denen ein
+// Boxenstopp gemacht wurde, sind durch die Standzeit deutlich langsamer und
+// würden den Schnitt verfälschen. Ein Boxenstopp mit atLap = n (n Runden
+// waren beim Beenden komplett abgeschlossen, siehe _pitStopFinish) gehört
+// zur Runde n+1 — egal ob er per Button mitten in der Runde oder durch die
+// Linienüberfahrt beendet wurde. Sind ALLE Runden Boxenstopp-Runden, wird
+// ersatzweise über alle Runden gemittelt (statt keinen Wert zu liefern).
+function _avgLapMsExclPit(laps, pitStops) {
+  if(!laps || !laps.length) return 0;
+  var pitLaps = {};
+  (pitStops||[]).forEach(function(st){ if(st && typeof st.atLap==='number') pitLaps[st.atLap+1] = true; });
+  var clean = laps.filter(function(l){ return !pitLaps[l.num]; });
+  if(!clean.length) clean = laps;
+  return clean.reduce(function(a,l){ return a+l.time; }, 0) / clean.length;
+}
+
 // Baut den Statistik-Auszug für einen Spieler (Rundenzahl, Bestzeit inkl.
 // Rundennummer, Durchschnitt, Gesamtzeit) — Grundlage sowohl für die Solo-
 // als auch die VS-Zusammenfassung.
@@ -2615,7 +2637,7 @@ function _ttsPlayerStats(p) {
   var times = s.laps.map(function(l){ return l.time; });
   var best = Math.min.apply(null, times);
   var bestLap = s.laps.find(function(l){ return l.time===best; });
-  var avg = times.reduce(function(a,b){ return a+b; }, 0) / times.length;
+  var avg = _avgLapMsExclPit(s.laps, s.pitStops);
   var totalMs = s.totalMs+s.penalty;
   return { lapCount: s.laps.length, best: best, bestLapNum: bestLap.num, avg: avg, totalMs: totalMs,
     penalty: s.penalty||0, startTimeMs: s.startTimeMs, avgSpeedKmh: _ttsAvgSpeedForSession(s.laps.length, totalMs),
@@ -3507,7 +3529,7 @@ function recordLap(p, fromMotion, isFalseStart) {
     // Replay). Verbleibende Zeit < Ø-Rundenzeit (oder Zeit bereits
     // abgelaufen) -> diese soeben gefahrene Runde gilt als voraussichtlich
     // letzte Runde und wird aufgezeichnet.
-    const avgLapTime = times.reduce((a,b)=>a+b,0)/times.length;
+    const avgLapTime = _avgLapMsExclPit(s.laps, s.pitStops); // ohne Boxenstopp-Runden, sonst würde die Hochrechnung nach einem Stopp zu früh "letzte Runde" melden
     if(s.timedExpired || s.sessRemMs < avgLapTime) {
       _replayCaptureClip(p, lapNum);
       if(cfg.ttsLastLap && !s._ttsLastLapAnnounced) {
@@ -5122,7 +5144,11 @@ function _updateThreshFader(pk, camR, zx, zy, zw, zh, rotDeg) {
     rotX( zw/2,  zh/2), rotX( zw/2, -zh/2),
     rotX(-zw/2,  zh/2), rotX(-zw/2, -zh/2),
     rotX(0, -(zh/2+46)) + 9,   // Dreh-Griff (+ eigener Radius)
-    rotX(48, -(zh/2+46)) + 14  // Fader-Toggle-Griff rechts (+ eigener Radius) — Sperr-Griff sitzt jetzt links, bedrängt die rechte Seite nicht mehr
+    // Fader-Toggle- und Speichern-Griff rechts (+ eigener Radius) — Sperr-Griff
+    // sitzt links, bedrängt die rechte Seite nicht. Bei gesperrter Zone sind
+    // beide Griffe ausgeblendet und zählen nicht mit.
+    dzLocked[pk] ? -Infinity : rotX(48, -(zh/2+46)) + 14,
+    (dzLocked[pk] || pk!=='1') ? -Infinity : rotX(96, -(zh/2+46)) + 14 // Speichern-Griff gibt es nur am ersten Messfenster
   );
   var pivotX=zx+zw/2;
   var left=Math.max(2, Math.min(pivotX+reach+gap, camR.width-FW-2));
@@ -6022,7 +6048,13 @@ function _updatePitStopWindowLabels(p) {
   // diese Sperre würde allein das Anklicken eines Session-Reiters den Ton
   // auslösen, obwohl gar keine Session läuft.
   if(s.running) {
-    if(anyOpen && !s._pitWindowWasOpen && cfg.sndPitWindowOpen) _playPitWindowOpenTone();
+    if(anyOpen && !s._pitWindowWasOpen) {
+      if(cfg.sndPitWindowOpen) _playPitWindowOpenTone();
+      if(cfg.ttsPitWindow) ttsSpeak('Boxenstoppfenster geöffnet.');
+    } else if(!anyOpen && s._pitWindowWasOpen) {
+      // Geschlossen = Fenster abgelaufen ODER durch einen Boxenstopp erfüllt
+      if(cfg.ttsPitWindow) ttsSpeak('Boxenstoppfenster geschlossen.');
+    }
     s._pitWindowWasOpen = anyOpen;
   }
 }
@@ -6073,6 +6105,104 @@ function _applyDzRotation(id){
   if(!el) return;
   var deg=dzRotation[id]||0;
   el.style.transform = deg ? ('rotate('+deg+'deg)') : '';
+}
+
+// ── Messfenster pro Strecke speichern/laden ──
+// Gespeichert wird in der Strecke (db.tracks[].dzLayout[zoneKey]): Position
+// und Größe (Prozent des Kamerabilds, dadurch unabhängig von Fenster-/
+// Bildschirmgröße), Drehung, Lage der roten Messlinie und Fahrtrichtung.
+// Die Empfindlichkeit wird bewusst NICHT mitgespeichert — sie hängt eher
+// vom Licht des Tages als von der Strecke ab.
+// Kurze Einblendung oben in der Mitte, verschwindet von selbst (keine Bestätigung nötig).
+// warn=true: gelbe Hinweis-Variante (z.B. "nichts gespeichert") statt grüner Erfolgsmeldung.
+function _apexToast(msg, ms, warn) {
+  var el = document.getElementById('apexToast');
+  if(!el) {
+    el = document.createElement('div');
+    el.id = 'apexToast';
+    el.style.cssText = 'position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:99999;pointer-events:none;'
+      + 'background:var(--bg2);border:1px solid var(--green);color:var(--green);padding:10px 18px;'
+      + 'font-family:"Share Tech Mono",monospace;font-size:12px;letter-spacing:1px;box-shadow:0 4px 18px rgba(0,0,0,.45);'
+      + 'opacity:0;transition:opacity .25s;';
+    document.body.appendChild(el);
+  }
+  el.textContent = (warn ? '⚠ ' : '✓ ') + msg;
+  el.style.borderColor = warn ? 'var(--yellow)' : 'var(--green)';
+  el.style.color = warn ? 'var(--yellow)' : 'var(--green)';
+  el.style.display = 'block';
+  void el.offsetWidth; // Übergang neu starten
+  el.style.opacity = '1';
+  clearTimeout(el._t1); clearTimeout(el._t2);
+  el._t1 = setTimeout(function(){ el.style.opacity = '0'; }, ms || 2200);
+  el._t2 = setTimeout(function(){ el.style.display = 'none'; }, (ms || 2200) + 300);
+}
+function _dzLineElId(key){ return key==='1' ? 'dzl1' : 'dzl2std'; }
+function _dzDirBtnId(key){ return key==='1' ? 'dirBtn1' : 'dirBtn2s'; }
+var _DZ_DIR_LABEL = {both:'<span class="dz-dir-arrow">↔</span> BEIDE', left:'<span class="dz-dir-arrow">←</span> LINKS', right:'<span class="dz-dir-arrow">→</span> RECHTS'};
+
+// Der Speichern-Button sitzt nur am ersten Messfenster und speichert ALLE
+// gerade sichtbaren Messfenster (im VS-Modus also P1 und P2) auf einmal.
+// Jeder weitere Klick überschreibt den gespeicherten Stand der Strecke.
+function _dzSaveToActiveTrack(key, btn) {
+  var name = (document.getElementById('activeTrack')||{value:''}).value;
+  var t = name ? db.tracks.find(function(x){ return x.name===name; }) : null;
+  // Speichern ist optional — ohne aktive Strecke nur ein kurzer Hinweis, keine Bestätigung nötig
+  if(!t) { _apexToast('Nicht gespeichert: keine aktive Strecke gewählt (DATEN → STRECKEN).', 3200, true); return; }
+  var hadLayout = !!t.dzLayout;
+  if(!t.dzLayout) t.dzLayout = {};
+  var saved = 0;
+  ['1','2s'].forEach(function(k){
+    var el = document.getElementById(_dzElId(k));
+    if(!el) return;
+    if(k !== '1' && el.style.display === 'none') return; // P2-Fenster nur, wenn es gerade angezeigt wird (VS-Modus)
+    var lineEl = document.getElementById(_dzLineElId(k));
+    t.dzLayout[k] = {
+      l: parseFloat(el.style.left), t: parseFloat(el.style.top),
+      w: parseFloat(el.style.width), h: parseFloat(el.style.height),
+      rot: dzRotation[k] || 0,
+      line: lineEl ? (parseFloat(lineEl.style.left) || 50) : 50,
+      dir: dirs[k] || 'both'
+    };
+    saved++;
+  });
+  saveToLS();
+  _apexToast((saved > 1 ? 'Beide Messfenster' : 'Messfenster') + ' für „' + name + '“ gespeichert' + (hadLayout ? ' (vorheriger Stand überschrieben)' : '') + '.');
+  if(btn) {
+    clearTimeout(btn._savedTimer);
+    btn.textContent = '✓'; btn.classList.add('saved');
+    btn.title = 'Gespeichert in Strecke „' + name + '“';
+    btn._savedTimer = setTimeout(function(){ btn.textContent = '💾'; btn.classList.remove('saved'); btn.title = 'Messfenster in der aktiven Strecke speichern'; }, 1500);
+  }
+}
+
+function _dzApplyLayout(key, L) {
+  var el = document.getElementById(_dzElId(key));
+  if(!el || !L) return;
+  if(isFinite(L.l)) el.style.left = L.l + '%';
+  if(isFinite(L.t)) el.style.top = L.t + '%';
+  if(isFinite(L.w)) el.style.width = L.w + '%';
+  if(isFinite(L.h)) el.style.height = L.h + '%';
+  dzRotation[key] = L.rot || 0;
+  _applyDzRotation(key);
+  var lineEl = document.getElementById(_dzLineElId(key));
+  if(lineEl && isFinite(L.line)) lineEl.style.left = L.line + '%';
+  if(L.dir && _DZ_DIR_LABEL[L.dir]) {
+    dirs[key] = L.dir;
+    var b = document.getElementById(_dzDirBtnId(key)); if(b) b.innerHTML = _DZ_DIR_LABEL[L.dir];
+  }
+}
+
+// Lädt die gespeicherten Messfenster der aktiven Strecke — nur wenn die
+// Strecke tatsächlich GEWECHSELT hat (onActiveTrackChange läuft auch bei
+// jedem Neuaufbau der Tabellen; das darf ein gerade bearbeitetes Messfenster
+// nicht zurücksetzen). Strecken ohne gespeichertes Messfenster lassen das
+// aktuelle unverändert.
+var _dzLayoutLoadedFor = null;
+function _dzLoadForActiveTrack(t, name) {
+  if(name === _dzLayoutLoadedFor) return;
+  _dzLayoutLoadedFor = name;
+  if(!t || !t.dzLayout) return;
+  ['1','2s'].forEach(function(key){ if(t.dzLayout[key]) _dzApplyLayout(key, t.dzLayout[key]); });
 }
 
 // ═══════════════════════════════════════════════════════
@@ -6207,6 +6337,8 @@ function _rotVec(vx,vy,rad){
         lockHandle.textContent=dzLocked[zoneKey]?'🔒':'🔓';
         lockHandle.classList.toggle('locked',dzLocked[zoneKey]);
         lockHandle.title=dzLocked[zoneKey]?'Messfenster entsperren':'Messfenster sperren';
+        // Gesperrt: Empfindlichkeits- und Speichern-Button ausblenden
+        el.querySelectorAll('.dz-fader-toggle-handle,.dz-save-handle').forEach(function(b){ b.style.display = dzLocked[zoneKey] ? 'none' : ''; });
         e.preventDefault(); e.stopPropagation();
       }
       lockHandle.addEventListener('mousedown',function(e){ e.stopPropagation(); });
@@ -6223,6 +6355,18 @@ function _rotVec(vx,vy,rad){
       faderToggle.addEventListener('touchstart',function(e){ e.stopPropagation(); },{passive:false});
       faderToggle.addEventListener('click',function(e){
         tgl('showThreshBar');
+        e.preventDefault(); e.stopPropagation();
+      });
+    }
+
+    // Speichern: legt Position/Größe/Drehung/Linie/Richtung dieses
+    // Messfensters in der aktiven Strecke ab (siehe _dzSaveToActiveTrack).
+    var saveHandle=el.querySelector('.dz-save-handle');
+    if(saveHandle){
+      saveHandle.addEventListener('mousedown',function(e){ e.stopPropagation(); });
+      saveHandle.addEventListener('touchstart',function(e){ e.stopPropagation(); },{passive:false});
+      saveHandle.addEventListener('click',function(e){
+        _dzSaveToActiveTrack(_dzKeyFromDomId(id), saveHandle);
         e.preventDefault(); e.stopPropagation();
       });
     }
@@ -7431,6 +7575,9 @@ function onActiveTrackChange(){
 
   // Sperrzeit nach Trigger: pro Strecke gespeicherten Wert laden (Fallback: 2000ms)
   _applyCooldownDisplays((t && t.cooldownMs) || 2000, false, false);
+
+  // In der Strecke gespeicherte Messfenster übernehmen (nur bei Streckenwechsel)
+  _dzLoadForActiveTrack(t, name);
 
   // "1st GEAR"-Vorwarnzeit: pro Strecke gespeicherten Wert laden (Fallback: 5s).
   // Eingabefeld existiert unabhängig davon, ob das Boxenstopp-Einstellungen-
@@ -9033,7 +9180,7 @@ function _buildExportLines(p, prec) {
   if(!s.laps.length) return null;
   const times=s.laps.map(l=>l.time);
   const bestTime=Math.min(...times), worstTime=Math.max(...times);
-  const avg=Math.round(times.reduce((a,b)=>a+b,0)/times.length);
+  const avg=Math.round(_avgLapMsExclPit(s.laps, s.pitStops)); // ohne Boxenstopp-Runden
   const showSpd=!!parseFloat(document.getElementById('activeTrackLen')?.value||0);
   const driverName=p===1?db.assignments.p1Driver||'':db.assignments.p2Driver||'';
   const carName=p===1?db.assignments.p1Car||'':db.assignments.p2Car||'';
@@ -9098,7 +9245,7 @@ function buildPlayerExport(p, prec) {
   if(!s.laps.length) return null;
   var times = s.laps.map(function(l){ return l.time; });
   var bestTime = Math.min.apply(null, times);
-  var avg = Math.round(times.reduce(function(a,b){return a+b;},0)/times.length);
+  var avg = Math.round(_avgLapMsExclPit(s.laps, s.pitStops)); // ohne Boxenstopp-Runden
   var showSpd = !!parseFloat((document.getElementById('activeTrackLen')||{value:0}).value||0);
   var driverName = (p===1 ? db.assignments.p1Driver : db.assignments.p2Driver) || '';
   var carName    = (p===1 ? db.assignments.p1Car    : db.assignments.p2Car   ) || '';
@@ -9153,13 +9300,13 @@ function exportData(p) {
   var suggestedName=parts.join(' - ')+'.txt';
   // Filename dialog
   var NL='\n', SEP='='.repeat(54);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.5 - RUNDENZEITEN'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.6 - RUNDENZEITEN'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   STANDARD / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
   if(meta.name) txt+='  Session: '+meta.name+NL;
   if(meta.weather) txt+='  Wetter:  '+meta.weather+NL;
-  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.5'+NL+SEP+NL;
+  txt+=NL+lines.join(NL)+NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.6'+NL+SEP+NL;
   _exportPendingData={type:'single',txt:txt,suggestedName:suggestedName};
   _openExportModal(suggestedName);
 }
@@ -9184,7 +9331,7 @@ function exportVS() {
     else winner='GLEICHSTAND';
   }
   var NL='\n', SEP='='.repeat(colW*2+5);
-  var txt=SEP+NL+'  Apex Timer Pro V1.3.5 - VS ERGEBNISSE'+NL+SEP+NL;
+  var txt=SEP+NL+'  Apex Timer Pro V1.3.6 - VS ERGEBNISSE'+NL+SEP+NL;
   txt+='  Datum:   '+now.toLocaleDateString('de-DE')+' '+now.toLocaleTimeString('de-DE')+NL;
   txt+='  Modus:   VS / '+_sessModeLabel(true)+NL;
   if(trackName) txt+='  Strecke: '+trackName+NL;
@@ -9197,7 +9344,7 @@ function exportVS() {
     var c2=l2&&i2<l2.length?l2[i2]:'';
     txt+=c1+' | '+c2+NL;
   }
-  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.5'+NL+SEP+NL;
+  txt+=NL+SEP+NL+'  Erstellt mit Apex Timer Pro V1.3.6'+NL+SEP+NL;
   var a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));
   var _s1=ps[1],_s2=ps[2]; var _t1=_s1.totalMs+_s1.penalty,_t2=_s2.totalMs+_s2.penalty; var _l1=_s1.laps.length,_l2=_s2.laps.length;
@@ -14436,7 +14583,7 @@ function buildSessionRecord(p) {
   var times = s.laps.map(function(l){ return l.time; });
   var bestTime = Math.min.apply(null, times);
   var worstTime = Math.max.apply(null, times);
-  var avg = Math.round(times.reduce(function(a,b){return a+b;},0)/times.length);
+  var avg = Math.round(_avgLapMsExclPit(s.laps, s.pitStops)); // ohne Boxenstopp-Runden
   var trackName = (document.getElementById('activeTrack')||{value:''}).value || '';
   var trackObj = db.tracks ? db.tracks.find(function(t){ return t.name===trackName; }) : null;
   var driverName = (p===1 ? db.assignments.p1Driver : db.assignments.p2Driver) || '';
