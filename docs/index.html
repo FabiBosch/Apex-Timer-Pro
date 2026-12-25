@@ -217,7 +217,7 @@ canvas.hc{display:none;}
 .hud-status-light.yellow{background:radial-gradient(circle at 35% 35%,#ffe033,#cc9900);border-color:#997700;box-shadow:0 0 18px rgba(255,214,0,.92),0 0 36px rgba(255,214,0,.4),inset 0 3px 5px rgba(255,255,255,.2);}
 .hud-lbl{font-family:'Share Tech Mono',monospace;font-size:7px;letter-spacing:2px;color:var(--text-dim);}
 /* Fixed-width values: widest possible string is 00:00:00.000 = 12 chars in Orbitron */
-.tn{display:inline-block;width:var(--tnw,.8em);text-align:center;} /* feste Ziffernbreite, siehe setTimerText() */
+.tn{display:inline-block;width:var(--tnw,1em);text-align:center;} /* feste Ziffernbreite, siehe setTimerText() */
 .hud-val{font-family:'Orbitron',monospace;font-weight:700;color:var(--accent);line-height:1.2;white-space:nowrap;display:inline-block;font-variant-numeric:tabular-nums;}
 .hud-val.sm{font-size:14px; min-width:2.4ch; width:2.4ch;}   /* lap number */
 .hud-val.md{font-size:14px; min-width:8.5ch; width:8.5ch;}   /* mm:ss.ccc */
@@ -2393,41 +2393,38 @@ document.addEventListener('touchstart', _acEnsureRunning, true);
 // setzt jede Ziffer in ein eigenes Feld (.tn) mit fester Breite = breiteste
 // Ziffer der jeweiligen Schrift (per Canvas gemessen, inkl. Buchstaben-
 // abstand). Trennzeichen (: .) bleiben normal. Schreibt nur bei geändertem Text.
-var _tnEmCache = {}, _tnCtx = null;
-function _tnDigitEm(cs) {
-  var key = cs.fontStyle + '|' + cs.fontWeight + '|' + cs.fontFamily;
-  var c = _tnEmCache[key], now = Date.now();
-  if (c && (c.final || now - c.at < 1500)) return c.em;
-  var font = cs.fontStyle + ' ' + cs.fontWeight + ' 100px ' + cs.fontFamily;
-  if (!_tnCtx) _tnCtx = document.createElement('canvas').getContext('2d');
-  _tnCtx.font = font;
+// Breiteste Ziffer direkt im Element messen (echte, gerenderte Schrift inkl.
+// Letter-Spacing). Die frühere Canvas-Messung lieferte auf dem iPad (Safari)
+// zu schmale Werte → Ziffern ragten über ihre Zelle und überdeckten ":"/".".
+function _tnMeasurePx(el) {
+  var probe = document.createElement('span');
+  probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;left:0;top:0;pointer-events:none;';
+  probe.innerHTML = '<span style="display:inline-block">0</span><span style="display:inline-block">1</span><span style="display:inline-block">2</span><span style="display:inline-block">3</span><span style="display:inline-block">4</span><span style="display:inline-block">5</span><span style="display:inline-block">6</span><span style="display:inline-block">7</span><span style="display:inline-block">8</span><span style="display:inline-block">9</span>';
+  el.appendChild(probe);
   var max = 0;
-  for (var d = 0; d < 10; d++) max = Math.max(max, _tnCtx.measureText(String(d)).width);
-  // Endgültig merken erst, wenn die Webschrift geladen ist (vorher wird die Ersatzschrift gemessen)
-  var loaded = true;
-  try { loaded = !document.fonts || document.fonts.check(font); } catch (e) {}
-  _tnEmCache[key] = { em: max / 100, at: now, final: loaded };
-  return max / 100;
+  for (var i = 0; i < probe.children.length; i++) max = Math.max(max, probe.children[i].getBoundingClientRect().width);
+  el.removeChild(probe);
+  return max;
 }
 function setTimerText(el, text) {
   if (!el) return;
   text = String(text);
-  if (el._tnText === text && el.textContent === text) return;
+  if (el._tnText === text && el.textContent === text && el._tnStyleAt) return;
   el._tnText = text;
   var now = Date.now();
   if (!el._tnStyleAt || now - el._tnStyleAt > 1000) {
-    el._tnStyleAt = now;
-    var cs = getComputedStyle(el);
-    var ls = parseFloat(cs.letterSpacing) || 0;
-    var w = 'calc(' + _tnDigitEm(cs).toFixed(3) + 'em + ' + ls + 'px)';
-    if (el._tnW !== w) { el._tnW = w; el.style.setProperty('--tnw', w); }
+    var px = _tnMeasurePx(el);
+    if (px > 0) { // 0 = Element gerade unsichtbar → beim nächsten Aufruf erneut messen
+      el._tnStyleAt = now;
+      var w = (Math.ceil(px * 10) / 10) + 'px';
+      if (el._tnW !== w) { el._tnW = w; el.style.setProperty('--tnw', w); }
+    }
   }
   el.innerHTML = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\d/g, '<span class="tn">$&</span>');
 }
 // Nach dem Laden der Webschriften neu messen
 if (document.fonts && document.fonts.addEventListener) {
   document.fonts.addEventListener('loadingdone', function(){
-    _tnEmCache = {};
     document.querySelectorAll('[style*="--tnw"]').forEach(function(el){ el._tnStyleAt = 0; var t = el._tnText; el._tnText = null; if (t != null) setTimerText(el, t); });
   });
 }
@@ -16177,7 +16174,7 @@ function _apexCastDocHtml(initialTheme) {
   '.siglight.red{background:radial-gradient(circle at 35% 35%,#ff5555,#cc0000);border-color:#881111;box-shadow:0 0 12px rgba(255,0,0,.9);}' +
   '.row{display:flex;justify-content:space-between;gap:28px;font-size:15px;letter-spacing:2px;color:var(--text-dim);margin-top:10px;}' +
   '.big{font-family:Orbitron,monospace;font-size:76px;font-weight:900;color:var(--text);line-height:1;margin:8px 0;}' +
-  '.tn{display:inline-block;width:var(--tnw,.8em);text-align:center;}' +
+  '.tn{display:inline-block;width:var(--tnw,1em);text-align:center;}' +
   '.best{color:var(--green);} .lap{color:var(--text);}' +
   '.countdown-row{margin-top:12px;padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);}' +
   '.countdown-lbl{font-size:11px;letter-spacing:3px;color:var(--text-dim);}' +
@@ -16229,7 +16226,7 @@ function _apexCastDocHtml(initialTheme) {
   '}' +
   /* Feste Ziffernbreite für laufende Zeiten (siehe setTimerText im Hauptfenster) */
   'function tn(str){ return String(str).replace(/\\d/g, function(d){ return "<span class=\\"tn\\">"+d+"</span>"; }); }' +
-  'function measureTn(){ try{ var c=document.createElement("canvas").getContext("2d"); c.font="900 100px Orbitron, monospace"; var m=0; for(var i=0;i<10;i++) m=Math.max(m,c.measureText(String(i)).width); document.documentElement.style.setProperty("--tnw",(m/100).toFixed(3)+"em"); }catch(e){} }' +
+  'function measureTn(){ try{ if(!document.body) return; var p=document.createElement("span"); p.style.cssText="position:absolute;visibility:hidden;white-space:nowrap;left:0;top:0;font:900 100px Orbitron, monospace;letter-spacing:0"; var h=""; for(var i=0;i<10;i++) h+="<span style=\"display:inline-block\">"+i+"</span>"; p.innerHTML=h; document.body.appendChild(p); var m=0; for(var j=0;j<p.children.length;j++) m=Math.max(m,p.children[j].getBoundingClientRect().width); document.body.removeChild(p); if(m>0) document.documentElement.style.setProperty("--tnw",(m/100+0.02).toFixed(3)+"em"); }catch(e){} }' +
   'measureTn(); if(document.fonts){ document.fonts.ready.then(measureTn); document.fonts.addEventListener && document.fonts.addEventListener("loadingdone", measureTn); }' +
   'function fmtSess(ms){' +
     'if(ms==null) return "--:--";' +
