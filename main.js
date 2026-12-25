@@ -34,6 +34,21 @@ function sendUpdateState(state) {
   updateState = state;
   if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('apex:update-status', state);
 }
+// Kurzer, verständlicher Fehlertext für die Oberfläche. Die Rohmeldung von
+// electron-updater enthält z.B. bei GitHubs Rate-Limit (429) die komplette
+// HTML-Fehlerseite samt Headern — die gehört nur ins Log, nicht in die App.
+function friendlyUpdateError(err) {
+  var msg = String((err && err.message) || err || '');
+  if (/\b429\b|Too Many Requests|rate limit/i.test(msg)) {
+    return 'GitHub meldet vorübergehend zu viele Anfragen. Bitte in einigen Minuten erneut versuchen (kann bis zu einer Stunde dauern).';
+  }
+  if (/ENOTFOUND|EAI_AGAIN|ENETUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK|ERR_CONNECTION/i.test(msg)) {
+    return 'Keine Verbindung zu GitHub. Bitte Internetverbindung prüfen.';
+  }
+  if (/\b404\b/.test(msg)) return 'Update-Informationen auf GitHub nicht gefunden.';
+  var first = msg.split('\n')[0].replace(/<[^>]*>/g, '').trim();
+  return first.length > 160 ? first.slice(0, 157) + '…' : (first || 'Unbekannter Fehler.');
+}
 autoUpdater.on('checking-for-update', () => logUpdate('Suche nach Updates… (aktuelle Version: ' + app.getVersion() + ')'));
 autoUpdater.on('update-available', (info) => {
   logUpdate('Update verfügbar: ' + info.version);
@@ -45,7 +60,7 @@ autoUpdater.on('error', (err) => {
   // Nur melden, wenn gerade ein Download lief — ein fehlgeschlagener Check
   // (z.B. offline) soll keinen Hinweis erzeugen.
   if (updateState && (updateState.status === 'available' || updateState.status === 'downloading')) {
-    sendUpdateState({ status: 'error', version: updateState.version, message: String((err && err.message) || err) });
+    sendUpdateState({ status: 'error', version: updateState.version, message: friendlyUpdateError(err) });
   }
 });
 autoUpdater.on('download-progress', (p) => {
@@ -73,7 +88,8 @@ ipcMain.handle('apex:update-check', async () => {
     const available = r && (typeof r.isUpdateAvailable === 'boolean' ? r.isUpdateAvailable : (latest && latest !== app.getVersion()));
     return available ? { status: 'available', version: latest, percent: 0 } : { status: 'none', version: latest || app.getVersion() };
   } catch (e) {
-    return { status: 'error', message: String((e && e.message) || e) };
+    logUpdate('FEHLER (manuelle Prüfung): ' + (e && (e.stack || e.message) || e));
+    return { status: 'error', message: friendlyUpdateError(e) };
   }
 });
 // "Jetzt neu starten" im Update-Hinweis: App beenden und Update sofort installieren.
